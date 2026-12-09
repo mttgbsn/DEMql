@@ -34,6 +34,14 @@ class SqliteBackend:
         cols = [d[0] for d in cur.description]
         return cols, cur.fetchmany(MAX_ROWS + 1)
 
+    def schema_text(self):
+        """Table/column listing read from the database itself."""
+        out = []
+        for (t,) in self.conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"):
+            cols = ", ".join(f"{r[1]} {r[2]}".strip() for r in self.conn.execute(f'PRAGMA table_info("{t}")'))
+            out.append(f"TABLE {t} ({cols})")
+        return "\n".join(out)
+
 
 class DatabricksBackend:
     """Needs `pip install databricks-sql-connector` and three env vars.

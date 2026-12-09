@@ -32,6 +32,9 @@ class Ontology:
         for f in sorted((self.root / sub).glob("*.yaml")):
             doc = yaml.safe_load(f.read_text())
             doc["_file"] = str(f)
+            for j in doc.get("joins") or []:
+                if True in j:  # YAML 1.1 parses a bare `on:` key as boolean true
+                    j["on"] = j.pop(True)
             out[doc.get("name", f.stem)] = doc
         return out
 
@@ -55,6 +58,8 @@ class Ontology:
             for j in e.get("joins", []):
                 if j.get("to") not in self.entities:
                     errs.append(f"{e['_file']}: join target '{j.get('to')}' is not an entity")
+                if not j.get("on"):
+                    errs.append(f"{e['_file']}: join to '{j.get('to')}' needs an 'on' condition")
         for name, m in self.metrics.items():
             need(m, "metric", m["_file"])
             if m.get("entity") not in self.entities:

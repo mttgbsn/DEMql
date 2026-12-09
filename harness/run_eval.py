@@ -2,6 +2,11 @@
 
   python -m harness.run_eval --backend sqlite:sample/sample.db --systems gold
   python -m harness.run_eval --backend databricks --systems bare,ontology,genie --runs 3
+
+Compare context sources side by side (each --context becomes a system):
+
+  python -m harness.run_eval --backend sqlite:sample/sample.db \\
+      --context yaml=ontology/claims --context docs=examples/context_mixed --systems bare,yaml,docs
 """
 from __future__ import annotations
 
@@ -13,15 +18,21 @@ from pathlib import Path
 
 from .backends import MAX_ROWS, make_backend
 from .compare import compare
-from .ontology import Ontology
+from .context import load as load_context, parse_spec
 from .questions import load as load_questions, validate as validate_questions
 from .report import render_html
-from .systems import make_system
+from .systems import RESERVED, make_system
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--ontology", default="ontology/claims")
+    ap.add_argument("--context", action="append", metavar="[NAME=]SPEC",
+                    help="context source; repeat to compare several. See harness/context.py. "
+                         "Default: ontology=ontology/claims")
+    ap.add_argument("--ontology", help="older name for --context")
+    ap.add_argument("--context-budget", type=int, default=40000,
+                    help="characters of context sent per question; larger sources are searched per question")
+    ap.add_argument("--schema-file", help="table/column listing for the bare baseline")
     ap.add_argument("--questions", default="evals/questions.yaml")
     ap.add_argument("--backend", required=True, help="databricks | sqlite:<path>")
     ap.add_argument("--systems", default="gold", help="comma list: gold,bare,ontology,genie")
@@ -31,11 +42,23 @@ def main():
     ap.add_argument("--fail-under", type=float, help="exit 1 if any system scores below this percent")
     args = ap.parse_args()
 
-    onto = Ontology(args.ontology)
-    errs = onto.validate()
-    if errs:
-        raise SystemExit("Ontology invalid:\n  " + "\n  ".join(errs))
+    specs = list(args.context or []) + ([args.ontology] if args.ontology else []) or ["ontology/claims"]
+    contexts = {}
+    for i, arg in enumerate(specs):
+        name, spec = parse_spec(arg, "ontology" if i == 0 else f"context{i + 1}")
+        if name in RESERVED or name in contexts:
+            raise SystemExit(f"Context name '{name}' is reserved or used twice; write NAME=SPEC with another name")
+        contexts[name] = load_context(spec, name)
+        errs = contexts[name].validate()
+        if errs:
+            raise SystemExit(f"Context '{name}' invalid:\n  " + "\n  ".join(errs))
     backend = make_backend(args.backend)
+    if args.schema_file:
+        schema_text = Path(args.schema_file).read_text()
+    else:
+        schema_text = next((c.schema_only() for c in contexts.values() if c.schema_only()), None)
+        if not schema_text and hasattr(backend, "schema_text"):
+            schema_text = backend.schema_text()
     questions = load_questions(args.questions)
     errs = validate_questions(questions)
     if errs:
@@ -56,7 +79,7 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
     records = []
     for sys_name in args.systems.split(","):
-        system = make_system(sys_name.strip(), onto)
+        system = make_system(sys_name.strip(), contexts, schema_text, args.context_budget)
         for q in questions:
             for run in range(1, args.runs + 1):
                 rec = {"system": system.name, "id": q["id"], "run": run, "question": q["question"],

@@ -13,13 +13,15 @@ ontology/claims/        example domain (synthetic healthcare claims star schema)
   metrics/*.yaml        one file per measure: definition, SQL, status, sign-off
 evals/questions.yaml    the answer key: business question + analyst-verified gold SQL
 harness/
-  ontology.py           loader, validator, prompt renderer
+  ontology.py           loader, validator, prompt renderer for the YAML format
+  context.py            context sources: YAML, Markdown, skill files, JSON, CSV, custom loaders
   backends.py           Databricks and SQLite runners (SELECT-only guard)
   systems.py            systems under test: gold, bare, ontology, genie
   compare.py            result-set comparison
   run_eval.py           runner and scorecard
   questions.py          question-file checker
   report.py             HTML scorecard
+examples/               the same knowledge as Markdown, as skill folders, and as a custom loader
 tests/                  offline unit tests
 .github/workflows/      CI: runs every offline check on each push and pull request
 sample/                 synthetic SQLite database for offline testing
@@ -61,6 +63,47 @@ python -m harness.run_eval --backend databricks --systems bare,ontology,genie --
 Set `dialect: databricks` in `domain.yaml` first. Results land in `results/<timestamp>/`
 as `results.jsonl` (every attempt, with the SQL), `summary.md`, and `scorecard.html`.
 
+## Context sources: not just YAML
+
+The agent's knowledge can come from any of these. Pass one or more with `--context`:
+
+| source | example |
+|---|---|
+| Structured YAML (folder with `domain.yaml`) | `--context ontology/claims` |
+| Markdown or text files, any folder depth | `--context docs=path/to/pages` |
+| Skill folders (`SKILL.md` plus reference files) | `--context skills=path/to/skills` |
+| Packaged skills (`.skill` or `.zip`) | `--context skills=path/to/claims.skill` |
+| JSON, generic YAML, `.sql`, CSV data dictionary | same folder, mixed freely |
+| Your own loader (API, wiki export, context hub) | `--context hub=py:examples.custom_loader:load` |
+
+Each `--context NAME=SPEC` becomes a system called NAME, so you can compare sources head to head:
+
+```
+python -m harness.run_eval --backend databricks \
+    --context yaml=ontology/claims --context skills=path/to/skills --systems bare,yaml,skills,genie
+```
+
+How files are read:
+
+- **Markdown**: prose is used as written. Front matter is optional; `title`, `description`,
+  `synonyms`, `tags`, `kind` and `always: true` are honoured. Long files are split at headings.
+- **Skill files**: the skill's `name` becomes its title and its `description` leads the text,
+  so the per-question search matches on it. Other Markdown in the skill folder is tied to that skill.
+  Scripts inside a skill are ignored; nothing in a skill is executed.
+- **CSV** with table and column headers is treated as a data dictionary and also gives the
+  `bare` baseline its table listing. Otherwise pass `--schema-file`, or it is read from the database.
+
+If a source is larger than `--context-budget` (default 40,000 characters), only the most relevant
+chunks are sent for each question, by keyword match. Chunks marked `always: true` are always sent.
+Check what a question would receive with:
+
+```
+python -m harness.context path/to/skills --question "PMPM by client" --budget 2000
+```
+
+The validator's strict checks (required grain, sign-off on certified metrics) apply only to the
+YAML format. Markdown and skill files are free text, so the eval score is their only quality check.
+
 ## Scorecard
 
 Every run writes `scorecard.html`: one self-contained page with accuracy by system, by
@@ -88,7 +131,7 @@ the plumbing, not answer quality. `--fail-under` also works on real runs, for ex
 |---|---|---|
 | gold | replays gold SQL | pipeline self-test |
 | bare | model + table and column names only | baseline: what you get with no ontology |
-| ontology | model + the full ontology | the thing you are building |
+| ontology (or any `--context` name) | model + that context source | the thing you are building |
 | genie | your Genie space | the incumbent you have to beat |
 
 `ontology` minus `bare` is the value of your ontology. `ontology` minus `genie` is the case
@@ -125,14 +168,16 @@ This scores answers, not SQL text, so two differently written correct queries bo
 - Tested here: validator, SQLite backend, comparison logic, question checker, runner and scorecard.
 - The 15 example questions use SQLite syntax and are marked `verified_by: TODO`. Replace them with
   real questions in Databricks SQL that an analyst has signed off.
-- Not tested here (no credentials or network): the Databricks backend, the LLM systems, and the
+- Not tested here (no credentials or network): the Databricks backend, a real model, and the
   Genie adapter. The Genie endpoint paths are written from memory; check them against the
   current Databricks Conversation API docs.
 - The agent is single-shot SQL with error repair. No Python tool, no clarifying questions,
   no multi-step analysis yet. Add those only after the scorecard says the basics work.
 - It connects as one service identity. Before real users touch it, switch to per-user OAuth so
   Unity Catalog row filters and column masks apply.
-- The whole ontology is placed in the prompt. Past roughly 50 tables, add retrieval.
+- Retrieval for large sources is plain keyword matching, not embeddings. It is untested at
+  company scale; check `python -m harness.context ... --question` before trusting it.
+- The model path is tested end to end against a local stand-in server, not a real model.
 
 ## Jellyfish demo
 

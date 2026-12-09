@@ -1,0 +1,18 @@
+table,column,type,description
+fact_claim,claim_line_id,string,Surrogate key for the claim line
+fact_claim,member_id,string,FK to dim_member
+fact_claim,provider_id,string,FK to dim_provider (rendering provider)
+fact_claim,service_date,date,Incurred date of service
+fact_claim,claim_status,string,"PAID, DENIED or REVERSED"
+fact_claim,place_of_service,string,"INPATIENT, OUTPATIENT, ER or OFFICE"
+fact_claim,allowed_amt,decimal,Contracted allowed amount
+fact_claim,paid_amt,decimal,Plan paid amount
+fact_member_month,member_id,string,FK to dim_member
+fact_member_month,month_start,date,First day of the enrolled month
+dim_member,member_id,string,Primary key
+dim_member,client_name,string,Employer group the member belongs to
+dim_member,funding_type,string,ASO (self-funded) or FI (fully insured)
+dim_member,state,string,Two-letter state of residence
+dim_provider,provider_id,string,Primary key
+dim_provider,specialty,string,Primary specialty
+dim_provider,network_status,string,IN or OUT of network

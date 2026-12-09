@@ -1,0 +1,5 @@
+[
+  {"name": "claim to member", "from": "fact_claim", "to": "dim_member", "on": "fact_claim.member_id = dim_member.member_id", "cardinality": "many_to_one"},
+  {"name": "claim to provider", "from": "fact_claim", "to": "dim_provider", "on": "fact_claim.provider_id = dim_provider.provider_id", "cardinality": "many_to_one"},
+  {"name": "member month to member", "from": "fact_member_month", "to": "dim_member", "on": "fact_member_month.member_id = dim_member.member_id", "cardinality": "many_to_one"}
+]

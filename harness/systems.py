@@ -2,7 +2,7 @@
 
   gold      returns the gold SQL (pipeline self-test; should score 100%)
   bare      LLM + table/column names only          (baseline)
-  ontology  LLM + full ontology                    (what you are building)
+  <name>    LLM + a context source, one system per --context (default name: ontology)
   genie     Databricks Genie space                 (the incumbent)
 
 LLM systems talk to any OpenAI-compatible endpoint (a LiteLLM proxy works):
@@ -49,8 +49,9 @@ class GoldSystem:
 class LLMSystem:
     """Generate SQL, run it, and let the model repair SQL errors (up to max_attempts)."""
 
-    def __init__(self, name, context, max_attempts=3):
-        self.name, self.context, self.max_attempts = name, context, max_attempts
+    def __init__(self, name, provider, max_attempts=3):
+        # provider(question) -> (context text, ids of the chunks used)
+        self.name, self.provider, self.max_attempts = name, provider, max_attempts
         self.url = os.environ["LLM_BASE_URL"].rstrip("/") + "/chat/completions"
         self.key = os.environ["LLM_API_KEY"]
         self.model = os.environ["LLM_MODEL"]
@@ -65,9 +66,10 @@ class LLMSystem:
         return text, body.get("usage", {}).get("total_tokens", 0)
 
     def answer(self, q, backend):
+        context, ids = self.provider(q["question"])
         messages = [
             {"role": "system",
-             "content": SYSTEM_PROMPT.format(dialect=backend.dialect, context=self.context)},
+             "content": SYSTEM_PROMPT.format(dialect=backend.dialect, context=context)},
             {"role": "user", "content": q["question"]},
         ]
         sql, tokens = "", 0
@@ -85,7 +87,8 @@ class LLMSystem:
                     {"role": "user",
                      "content": f"That query failed: {e}\nFix it. Reply with one sql block."},
                 ]
-        return {"sql": sql, "attempts": attempt, "tokens": tokens}
+        return {"sql": sql, "attempts": attempt, "tokens": tokens,
+                "context_chunks": ids, "context_chars": len(context)}
 
 
 class GenieSystem:
@@ -121,13 +124,21 @@ class GenieSystem:
         return {"sql": sql, "attempts": 1, "tokens": 0}
 
 
-def make_system(name, onto):
+RESERVED = ("gold", "bare", "genie")
+
+
+def make_system(name, contexts, schema_text=None, budget=40000):
+    """contexts: {name: Context}. schema_text: table/column listing for the bare baseline."""
     if name == "gold":
         return GoldSystem()
-    if name == "bare":
-        return LLMSystem("bare", "## Tables\n" + onto.render_schema_only())
-    if name == "ontology":
-        return LLMSystem("ontology", onto.render_full())
     if name == "genie":
         return GenieSystem()
-    raise ValueError(f"unknown system '{name}'")
+    if name == "bare":
+        if not schema_text:
+            raise SystemExit("The bare system needs a table listing: pass --schema-file, or use a context "
+                             "source that has one (the YAML format or a CSV data dictionary).")
+        return LLMSystem("bare", lambda question: ("## Tables\n" + schema_text, []))
+    if name in contexts:
+        ctx = contexts[name]
+        return LLMSystem(name, lambda question: ctx.select(question, budget))
+    raise SystemExit(f"Unknown system '{name}'. Use gold, bare, genie or a context name: {', '.join(contexts) or '(none)'}")
