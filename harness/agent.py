@@ -7,8 +7,10 @@ and a bad connection shows up as a clear error on the call that needed it.
 from __future__ import annotations
 
 import threading
+import time
 
-from .backends import make_backend
+from .audit import AuditLog, os_user
+from .backends import MAX_ROWS, UnsafeSQL, make_backend
 from .context import Context, load as load_context, parse_spec
 
 
@@ -46,8 +48,10 @@ def format_table(cols, rows, limit=50) -> str:
 
 
 class Agent:
-    def __init__(self, backend_spec: str, context_specs=None, budget=40000, max_rows=50):
+    def __init__(self, backend_spec: str, context_specs=None, budget=40000, max_rows=50, audit=None):
         self.backend_spec, self.budget, self.max_rows = backend_spec, budget, max_rows
+        self.audit = audit or AuditLog("off")  # callers that serve people pass a real log
+        self.default_user = os_user()
         self.context_specs = list(context_specs or ["ontology/claims"])
         self._backend = self._context = None
         self._make = make_backend  # replaceable in tests
@@ -89,9 +93,33 @@ class Agent:
         lines += [f"- [{c.kind}] {c.title}" for c in ctx.chunks]
         return "\n".join(lines)
 
-    def search_context(self, question: str, budget=None):
+    def _audited(self, tool, who, fields, fn):
+        """Run fn() -> (result, extra log fields) and write one log record for the call.
+        If the record cannot be written, the error is raised and the result is withheld."""
+        t0, extra, exc, result = time.time(), {}, None, None
+        try:
+            result, extra = fn()
+        except Exception as e:  # noqa: BLE001
+            exc = e
+        status = "ok" if exc is None else "rejected" if isinstance(exc, (UnsafeSQL, PermissionError)) else "error"
+        self.audit.record(tool=tool, user=who or self.default_user, status=status, **fields, **extra,
+                          error=f"{type(exc).__name__}: {exc}"[:500] if exc else None,
+                          context_origin=self._context.origin if self._context else None,
+                          duration_ms=int((time.time() - t0) * 1000))
+        if exc is not None:
+            raise exc
+        return result
+
+    def _rows_info(self, cols, rows):
+        return {"row_count": min(len(rows), MAX_ROWS), "truncated": len(rows) > MAX_ROWS or None,
+                "rows_returned": min(len(rows), self.max_rows), "columns": list(cols)}
+
+    def search_context(self, question: str, budget=None, who=None, request_id=None):
         """Return (text, ids of the chunks used)."""
-        return self.context.select(question, budget or self.budget)
+        def go():
+            text, ids = self.context.select(question, budget or self.budget)
+            return (text, ids), {"context_chunks": ids, "context_chars": len(text)}
+        return self._audited("search_context", who, {"question": question, "request_id": request_id}, go)
 
     def _with_backend(self, user_token, fn):
         """Run fn(backend). With a user token: a fresh connection as that user, closed straight after.
@@ -105,10 +133,12 @@ class Agent:
             if hasattr(backend, "close"):
                 backend.close()
 
-    def run_sql(self, sql: str, user_token=None) -> str:
-        # the backend rejects anything that is not a single SELECT
-        cols, rows = self._with_backend(user_token, lambda b: b.run(sql))
-        return format_table(cols, rows, self.max_rows)
+    def run_sql(self, sql: str, user_token=None, who=None, request_id=None, tool="run_sql") -> str:
+        def go():
+            # the backend rejects anything that is not a single SELECT
+            cols, rows = self._with_backend(user_token, lambda b: b.run(sql))
+            return format_table(cols, rows, self.max_rows), self._rows_info(cols, rows)
+        return self._audited(tool, who, {"sql": sql, "request_id": request_id}, go)
 
     @staticmethod
     def model_configured() -> bool:
@@ -116,24 +146,31 @@ class Agent:
 
         return provider_ready()[0]
 
-    def ask(self, question: str, user_token=None) -> dict:
-        from .systems import LLMSystem, provider_ready
+    def ask(self, question: str, user_token=None, who=None, request_id=None) -> dict:
+        from .systems import LLMSystem, provider_name, provider_ready
 
-        ready, missing = provider_ready()
-        if not ready:
-            raise ValueError(f"No model configured: {missing}.")
+        partial = {}
 
-        def go(backend):
-            ans = LLMSystem("ask", lambda q: self.search_context(q)).answer({"question": question}, backend)
-            return ans, backend.run(ans["sql"])
+        def go():
+            ready, missing = provider_ready()
+            if not ready:
+                raise ValueError(f"No model configured: {missing}.")
 
-        ans, (cols, rows) = self._with_backend(user_token, go)
-        return {"question": question, "sql": ans["sql"], "columns": cols, "rows": rows,
-                "table": format_table(cols, rows, self.max_rows), "attempts": ans["attempts"],
-                "context_chunks": ans["context_chunks"], "origin": self.context.origin}
+            def run(backend):
+                ans = LLMSystem("ask", lambda q: self.context.select(q, self.budget)).answer({"question": question}, backend)
+                partial.update(sql=ans["sql"], attempts=ans["attempts"], context_chunks=ans["context_chunks"])
+                return ans, backend.run(ans["sql"])
 
-    def ask_text(self, question: str, user_token=None) -> str:
-        a = self.ask(question, user_token)
+            ans, (cols, rows) = self._with_backend(user_token, run)
+            out = {"question": question, "sql": ans["sql"], "columns": cols, "rows": rows,
+                   "table": format_table(cols, rows, self.max_rows), "attempts": ans["attempts"],
+                   "context_chunks": ans["context_chunks"], "origin": self.context.origin}
+            return out, {**partial, **self._rows_info(cols, rows), "model": provider_name()}
+
+        return self._audited("ask", who, {"question": question, "request_id": request_id}, go)
+
+    def ask_text(self, question: str, user_token=None, who=None, request_id=None) -> str:
+        a = self.ask(question, user_token, who, request_id)
         used = ", ".join(a["context_chunks"][:12]) + (" ..." if len(a["context_chunks"]) > 12 else "")
         return (f"{a['table']}\n\nSQL that produced it:\n```sql\n{a['sql'].strip()}\n```\n"
                 f"Context used: {used or 'none'}" + (f"\nContext source: {a['origin']}" if a["origin"] else "")

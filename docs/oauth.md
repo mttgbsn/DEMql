@@ -72,6 +72,13 @@ Settings > Connectors > Add custom connector, enter the server address and the O
 The connector calls your app from Anthropic's servers, not from your laptop, so the app must be
 reachable from outside your network. Workspace IP access lists or private networking will block it.
 
+### Query log when hosted
+
+Each call is written to the app's logs as a line starting with `DEMQL_AUDIT`, naming the signed-in
+user from the `X-Forwarded-Email` header Databricks Apps adds. The forwarded token is never logged.
+App logs are not kept forever; export them if you need a long-term record, and rely on Databricks'
+own audit and query history as the authoritative one.
+
 ### Check it
 
 Ask the assistant to call `whoami`. It returns the Databricks user the queries run as. Two people

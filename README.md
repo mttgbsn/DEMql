@@ -20,6 +20,7 @@ harness/
   compare.py            result-set comparison
   run_eval.py           runner and scorecard
   questions.py          question-file checker
+  audit.py              query log and its reader
   agent.py, ask.py      the agent outside the eval: one question from the command line
   mcp_server.py         the agent as an MCP server
 demql_mcp.py            launcher for the MCP server
@@ -150,6 +151,29 @@ Try it with no credentials first (`pip install pyyaml mcp`, then build the sampl
 ```
 claude mcp add demql -- python /full/path/to/DEMql/demql_mcp.py --backend sqlite:sample/sample.db
 ```
+
+### Query log
+
+Every call to the server and to `python -m harness.ask` is written to a query log, one JSON line
+per call: time, user, tool, the question, the SQL, row count, columns, the context used and its
+commit, how long it took, and whether it ran, was rejected or failed.
+
+- **Never logged:** result rows or values, and sign-in tokens.
+- **User:** the signed-in Databricks user in hosted mode; the computer account name locally.
+- **Where:** `logs/demql_audit.jsonl` locally; the app's logs when hosted (lines start with
+  `DEMQL_AUDIT`). Change with `--audit-log <path|stderr|off>`.
+- **Sensitive text:** SQL and questions can contain values a user typed. `--audit-detail minimal`
+  stores a fingerprint of each instead of its text.
+- **Fail closed:** if a record cannot be written, the call fails and its result is withheld.
+
+```
+python -m harness.audit                                  # summary and the last 20 calls
+python -m harness.audit --user alice@yourco.com --failed
+```
+
+This log is DEMql's own record and it is a plain file: anyone who can edit the file can change it.
+For hosted use, Databricks' own audit and query history are the authoritative record of what ran
+as which user; treat this log as the convenient view that adds the question and the context used.
 
 ### Sign-in instead of keys
 

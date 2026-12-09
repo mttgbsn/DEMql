@@ -12,6 +12,7 @@ import argparse
 import sys
 
 from .agent import Agent
+from .audit import DEFAULT_PATH, AuditLog
 
 
 def main():
@@ -22,8 +23,9 @@ def main():
     ap.add_argument("--context-budget", type=int, default=40000)
     ap.add_argument("--max-rows", type=int, default=50)
     ap.add_argument("--context-only", action="store_true")
+    ap.add_argument("--audit-log", default=DEFAULT_PATH, help="query log: a file path, 'stderr' or 'off'")
     a = ap.parse_args()
-    agent = Agent(a.backend, a.context, a.context_budget, a.max_rows)
+    agent = Agent(a.backend, a.context, a.context_budget, a.max_rows, AuditLog(a.audit_log))
     try:
         if a.context_only:
             text, ids = agent.search_context(a.question)

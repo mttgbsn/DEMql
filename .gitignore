@@ -3,3 +3,4 @@ __pycache__/
 results/
 sample/*.db
 .env
+logs/
