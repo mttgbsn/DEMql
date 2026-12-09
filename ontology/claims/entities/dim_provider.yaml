@@ -1,0 +1,10 @@
+kind: entity
+name: provider
+table: dim_provider
+role: dimension
+grain: one row per rendering provider
+description: Provider attributes.
+columns:
+  - {name: provider_id, type: string, description: Primary key}
+  - {name: specialty, type: string, description: Primary specialty}
+  - {name: network_status, type: string, description: "IN or OUT of network"}

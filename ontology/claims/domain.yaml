@@ -1,0 +1,10 @@
+kind: domain
+name: claims
+description: Medical claims and membership for cost and utilization analysis.
+owner: decision-science
+dialect: sqlite          # set to "databricks" for the real warehouse
+conventions:
+  - Report cost on paid amount unless the question says allowed or billed.
+  - A "member month" is one row in fact_member_month; never count distinct members as a substitute.
+  - Reversed claims (claim_status = 'REVERSED') are excluded from every cost and utilization metric.
+  - A year means incurred year (service_date), not paid year, unless stated.

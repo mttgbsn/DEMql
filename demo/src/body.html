@@ -1,0 +1,48 @@
+<canvas id="sea" aria-label="A jellyfish washed up on a beach. Poke its glowing nodes with the stick to connect relationships."></canvas>
+<header id="brand"><div class="logo">DEM<span>ql</span></div><div class="sub">Cigna Healthcare demo &middot; synthetic data</div></header>
+<section id="qcard" class="glass">
+  <div class="chips"><span class="chip" id="qch"></span><span class="chip n" id="qnum"></span><span class="dots" id="qdiff" title="Difficulty"></span></div>
+  <h1 id="qtext"></h1>
+  <div id="qhint"></div>
+</section>
+<aside id="stats" class="glass">
+  <div class="stat"><small class="lab" data-s="Shells">Shells</small><b id="sShell">0</b></div>
+  <div class="stat"><small class="lab" data-s="Links">Jellyfishology</small><span><b id="sRel">0</b><small id="sRelN"></small></span></div>
+  <div class="stat"><small class="lab" data-s="Tide">Tide</small><span><b id="sTide">0</b><small>/50</small></span></div>
+  <div class="bar"><i id="tideBar"></i></div>
+</aside>
+<aside id="answer" class="glass" aria-live="polite">
+  <h2><span>Answer surfaced</span><button id="ansClose" aria-label="Close answer">&times;</button></h2>
+  <div id="ansbody"></div>
+  <button class="pri" id="ansNext">Next question &#9654;</button>
+</aside>
+<div id="info" class="glass"></div>
+<nav id="ctrl" class="glass">
+  <button id="bList">&#9776; <span class="hide-s">50 questions</span></button>
+  <button id="bPrev" aria-label="Previous question">&#9664;</button>
+  <button id="bAuto" class="pri">Auto-poke</button>
+  <button id="bNext" aria-label="Next question">&#9654;</button>
+  <button id="bHint" class="on">Hints on</button>
+  <button id="bSound" class="on hide-s">Sound on</button>
+  <button id="bView" class="hide-s">Reset view</button>
+</nav>
+<div id="drawer" class="glass">
+  <h2><span>50 questions</span><button id="drClose" aria-label="Close list">&times;</button></h2>
+  <input id="qsearch" placeholder="Filter questions, e.g. GLP-1, PMPM, ER" autocomplete="off">
+  <div id="qlist"></div>
+</div>
+<div id="banner" class="glass"><h2 id="banT"></h2><p id="banP"></p></div>
+<div id="intro">
+  <div class="card glass">
+    <div class="logo">DEM<span>ql</span></div>
+    <p>A jellyfish washed up on the shore. Its nerves are the <b>Jellyfishology</b>: every table, metric and relationship behind the business.</p>
+    <ul>
+      <li>Read the question at the top.</li>
+      <li>Poke the glowing nodes with your stick. When two related nodes are awake, the nerve between them lights up.</li>
+      <li>Connect them all and the answer surfaces, with the SQL that produced it.</li>
+      <li>Every answer raises the tide. Fifty answers carry the jelly home.</li>
+    </ul>
+    <button class="pri" id="bStart">Pick up the stick</button>
+    <small>Drag to look around &middot; scroll to zoom &middot; Space = auto-poke &middot; arrows = change question<br>All data is synthetic and generated in this page. Not real Cigna figures.</small>
+  </div>
+</div>

@@ -1,0 +1,9 @@
+kind: metric
+name: paid_medical_cost
+label: Paid medical cost
+status: certified            # draft | certified. Only certified metrics are shown to the agent as authoritative.
+signed_off_by: TODO-name     # human sign-off on the measure definition
+entity: claim
+definition: Sum of plan paid amount on non-reversed claim lines.
+sql: "SUM(CASE WHEN fact_claim.claim_status <> 'REVERSED' THEN fact_claim.paid_amt ELSE 0 END)"
+synonyms: [medical spend, paid claims, claims cost]

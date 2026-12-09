@@ -1,0 +1,9 @@
+kind: metric
+name: member_months
+label: Member months
+status: certified
+signed_off_by: TODO-name
+entity: member_month
+definition: Count of enrolled member-month rows.
+sql: "COUNT(*)"
+synonyms: [exposure, MMs]

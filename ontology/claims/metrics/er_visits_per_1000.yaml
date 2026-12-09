@@ -1,0 +1,10 @@
+kind: metric
+name: er_visits_per_1000
+label: ER visits per 1,000 members per year
+status: draft
+entity: claim
+depends_on: [member_months]
+definition: Paid ER claim lines per 1,000 member-years.
+sql: "COUNT(er lines with claim_status = 'PAID') * 12000.0 / member_months"
+how_to_compute: Aggregate ER lines and member months separately, then divide. 12000 = 1000 members x 12 months.
+synonyms: [ER utilization, ED visits per K]

@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>DEMql · Poke the Jellyfishology</title>
+<style>
+:root{--ink:#0f4c5c;--ink2:#4b7c89;--teal:#12a7a0;--coral:#ff7d6b;--violet:#6c7cff;--gold:#ffc24b;--glass:rgba(255,255,255,.78);--line:rgba(15,76,92,.12)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#dff4f6;color:var(--ink);font-family:ui-rounded,"SF Pro Rounded","Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none}
+#sea{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:none;touch-action:none}
+.glass{background:var(--glass);backdrop-filter:blur(12px) saturate(1.3);-webkit-backdrop-filter:blur(12px) saturate(1.3);border:1.5px solid rgba(255,255,255,.9);box-shadow:0 10px 30px rgba(15,76,92,.14),inset 0 1px 0 #fff;border-radius:20px}
+#brand{position:fixed;left:18px;top:14px;z-index:5;pointer-events:none}
+.logo{font-weight:900;font-size:30px;letter-spacing:-.5px;line-height:1;color:var(--ink);text-shadow:0 2px 0 rgba(255,255,255,.8)}
+.logo span{color:var(--coral)}
+.sub{font-size:11.5px;font-weight:700;color:var(--ink2);margin-top:4px;letter-spacing:.3px}
+#qcard{position:fixed;left:50%;top:12px;transform:translateX(-50%);width:min(620px,calc(100vw - 500px));min-width:320px;padding:12px 18px 12px;z-index:5;text-align:center}
+.chips{display:flex;gap:6px;justify-content:center;align-items:center;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.8px}
+.chip{padding:3px 9px;border-radius:99px;background:rgba(18,167,160,.14);color:#0b7f7a}
+.chip.n{background:rgba(15,76,92,.08);color:var(--ink2)}
+.dots i{display:inline-block;width:7px;height:7px;border-radius:50%;background:rgba(15,76,92,.15);margin-left:3px}
+.dots i.on{background:var(--coral)}
+#qtext{font-size:clamp(16px,1.55vw,22px);line-height:1.25;margin:8px 0 6px;font-weight:800;letter-spacing:-.2px}
+#qhint{font-size:12.5px;font-weight:700;color:var(--ink2)}
+#qhint b{color:var(--coral)}
+#stats{position:fixed;right:16px;top:12px;z-index:5;padding:10px 14px;width:214px;font-size:12px;font-weight:700}
+.stat{display:flex;justify-content:space-between;align-items:baseline;margin:2px 0}
+.stat b{font-size:17px;font-weight:900}
+.stat small{color:var(--ink2);font-weight:700}
+.bar{height:9px;border-radius:9px;background:rgba(15,76,92,.1);overflow:hidden;margin-top:5px}
+.bar i{display:block;height:100%;width:0;border-radius:9px;background:linear-gradient(90deg,#7fe0d6,#12a7a0);transition:width .6s cubic-bezier(.2,.9,.3,1.2)}
+#ctrl{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:8px;z-index:6;padding:8px;border-radius:22px}
+button{font:inherit;font-weight:800;font-size:13.5px;color:var(--ink);border:0;border-radius:14px;padding:10px 14px;background:#fff;box-shadow:0 3px 0 rgba(15,76,92,.18);cursor:pointer;white-space:nowrap;transition:transform .08s,box-shadow .08s}
+button:hover{transform:translateY(-1px);box-shadow:0 4px 0 rgba(15,76,92,.18)}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(15,76,92,.18)}
+button.pri{background:linear-gradient(180deg,#ff9584,#ff6f5c);color:#fff;box-shadow:0 3px 0 #c9483a}
+button.on{background:#d9f5f2;color:#0b7f7a}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#answer{position:fixed;right:16px;top:128px;bottom:84px;width:min(400px,calc(100vw - 32px));z-index:6;padding:16px;display:flex;flex-direction:column;gap:10px;transform:translateX(120%);opacity:0;transition:transform .5s cubic-bezier(.2,.9,.25,1.1),opacity .3s;user-select:text;-webkit-user-select:text}
+#answer.show{transform:none;opacity:1}
+#answer h2{margin:0;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#0b7f7a;display:flex;justify-content:space-between;align-items:center}
+#answer h2 button{padding:3px 9px;font-size:13px;box-shadow:none;background:rgba(15,76,92,.08)}
+#ansbody{overflow:auto;flex:1;min-height:0;padding-right:4px}
+.big{font-size:40px;font-weight:900;letter-spacing:-1px;line-height:1.1}
+.biglab{font-size:12.5px;font-weight:700;color:var(--ink2);margin-bottom:10px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:10.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--ink2);text-align:left;padding:4px 4px 6px}
+th:last-child,td:last-child{text-align:right}
+td{padding:5px 4px;border-top:1px solid var(--line);font-weight:700;vertical-align:middle}
+td.b{width:34%}
+td.b i{display:block;height:9px;border-radius:9px;background:linear-gradient(90deg,#8fe6dc,#12a7a0);min-width:3px}
+tr:first-child td.b i{background:linear-gradient(90deg,#ffc0b4,#ff7d6b)}
+.sect{font-size:10.5px;text-transform:uppercase;letter-spacing:.9px;font-weight:800;color:var(--ink2);margin:14px 0 6px}
+.path{display:flex;flex-wrap:wrap;gap:5px}
+.path span{font-size:11.5px;font-weight:800;padding:3px 8px;border-radius:99px;background:rgba(18,167,160,.14);color:#0b7f7a}
+.path span.m{background:rgba(255,125,107,.18);color:#c2452f}
+.path span.d{background:rgba(108,124,255,.15);color:#4353c8}
+.def{font-size:12.5px;line-height:1.4;font-weight:600;margin:6px 0 0}
+pre{margin:0;padding:10px 12px;border-radius:12px;background:#0f3b47;color:#d8f3f0;font:11.5px/1.5 ui-monospace,"Cascadia Code","SF Mono",Consolas,monospace;overflow:auto;white-space:pre;tab-size:2}
+pre b{color:#7fe8dd;font-weight:700} pre i{color:#ffc9a8;font-style:normal}
+.fine{font-size:11px;color:var(--ink2);font-weight:600;margin-top:10px;line-height:1.4}
+#info{position:fixed;left:16px;bottom:84px;width:268px;padding:12px 14px;z-index:5;font-size:12.5px;line-height:1.4;font-weight:600;opacity:0;transform:translateY(8px);transition:.25s;pointer-events:none}
+#info.show{opacity:1;transform:none}
+#info .k{font-size:10px;text-transform:uppercase;letter-spacing:.9px;font-weight:900;color:var(--coral)}
+#info h3{margin:2px 0 4px;font-size:16px;font-weight:900}
+#info code{font:11px ui-monospace,Consolas,monospace;background:rgba(15,76,92,.08);padding:1px 5px;border-radius:5px}
+#info p{margin:4px 0 0} #info .g{color:var(--ink2)}
+#drawer{position:fixed;left:0;top:0;bottom:0;width:min(380px,92vw);z-index:8;padding:16px;border-radius:0 22px 22px 0;transform:translateX(-105%);transition:transform .35s cubic-bezier(.2,.9,.3,1);display:flex;flex-direction:column;gap:10px}
+#drawer.show{transform:none}
+#drawer h2{margin:0;font-size:18px;font-weight:900;display:flex;justify-content:space-between;align-items:center}
+#drawer input{font:inherit;font-weight:700;font-size:13px;padding:9px 12px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--ink);outline:none;user-select:text}
+#qlist{overflow:auto;flex:1}
+#qlist h4{margin:12px 0 4px;font-size:10.5px;text-transform:uppercase;letter-spacing:1px;color:var(--ink2)}
+#qlist div.q{display:flex;gap:8px;padding:7px 8px;border-radius:10px;font-size:12.5px;font-weight:700;cursor:pointer;line-height:1.3}
+#qlist div.q:hover{background:rgba(18,167,160,.12)}
+#qlist div.q.cur{background:rgba(255,125,107,.16)}
+#qlist div.q em{font-style:normal;flex:0 0 24px;color:var(--ink2);font-weight:900}
+#qlist div.q.done em{color:var(--teal)}
+#intro{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(223,244,246,.55);backdrop-filter:blur(3px)}
+#intro .card{width:min(480px,92vw);padding:26px 28px;text-align:center}
+#intro .logo{font-size:52px}
+#intro p{font-size:15px;line-height:1.5;font-weight:600;margin:12px 0}
+#intro ul{text-align:left;font-size:13.5px;font-weight:700;line-height:1.55;padding-left:20px;margin:10px 0 16px}
+#intro button{font-size:16px;padding:13px 26px}
+#intro small{display:block;margin-top:12px;font-size:11px;color:var(--ink2);font-weight:700}
+#banner{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) scale(.6);z-index:9;padding:22px 30px;text-align:center;opacity:0;pointer-events:none;transition:.6s cubic-bezier(.2,.9,.3,1.3)}
+#banner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#banner h2{margin:0 0 4px;font-size:30px;font-weight:900} #banner p{margin:0;font-weight:700;color:var(--ink2)}
+@media (max-width:900px){
+  #qcard{top:58px;width:calc(100vw - 24px);min-width:0;padding:10px 12px}
+  #stats{top:8px;right:8px;width:auto;padding:6px 10px;display:flex;gap:9px;align-items:center}
+  #stats .bar{width:44px;margin:0} #stats .lab{font-size:0} #stats .lab::before{content:attr(data-s);font-size:9px;text-transform:uppercase;letter-spacing:.4px} .big{font-size:30px} .stat{gap:4px;margin:0} .stat b{font-size:14px}
+  #brand{left:12px;top:10px} .logo{font-size:24px} .sub{display:none}
+  #answer{top:auto;right:8px;left:8px;bottom:70px;width:auto;height:41vh;padding:12px;transform:translateY(120%)}
+  #info{display:none}
+  #ctrl{bottom:8px;gap:5px;padding:6px;max-width:calc(100vw - 12px)} button{padding:9px 10px;font-size:12.5px} .hide-s{display:none}
+}
+@media (prefers-reduced-motion:reduce){#answer,#drawer,#banner,.bar i{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="sea" aria-label="A jellyfish washed up on a beach. Poke its glowing nodes with the stick to connect relationships."></canvas>
+<header id="brand"><div class="logo">DEM<span>ql</span></div><div class="sub">Cigna Healthcare demo &middot; synthetic data</div></header>
+<section id="qcard" class="glass">
+  <div class="chips"><span class="chip" id="qch"></span><span class="chip n" id="qnum"></span><span class="dots" id="qdiff" title="Difficulty"></span></div>
+  <h1 id="qtext"></h1>
+  <div id="qhint"></div>
+</section>
+<aside id="stats" class="glass">
+  <div class="stat"><small class="lab" data-s="Shells">Shells</small><b id="sShell">0</b></div>
+  <div class="stat"><small class="lab" data-s="Links">Jellyfishology</small><span><b id="sRel">0</b><small id="sRelN"></small></span></div>
+  <div class="stat"><small class="lab" data-s="Tide">Tide</small><span><b id="sTide">0</b><small>/50</small></span></div>
+  <div class="bar"><i id="tideBar"></i></div>
+</aside>
+<aside id="answer" class="glass" aria-live="polite">
+  <h2><span>Answer surfaced</span><button id="ansClose" aria-label="Close answer">&times;</button></h2>
+  <div id="ansbody"></div>
+  <button class="pri" id="ansNext">Next question &#9654;</button>
+</aside>
+<div id="info" class="glass"></div>
+<nav id="ctrl" class="glass">
+  <button id="bList">&#9776; <span class="hide-s">50 questions</span></button>
+  <button id="bPrev" aria-label="Previous question">&#9664;</button>
+  <button id="bAuto" class="pri">Auto-poke</button>
+  <button id="bNext" aria-label="Next question">&#9654;</button>
+  <button id="bHint" class="on">Hints on</button>
+  <button id="bSound" class="on hide-s">Sound on</button>
+  <button id="bView" class="hide-s">Reset view</button>
+</nav>
+<div id="drawer" class="glass">
+  <h2><span>50 questions</span><button id="drClose" aria-label="Close list">&times;</button></h2>
+  <input id="qsearch" placeholder="Filter questions, e.g. GLP-1, PMPM, ER" autocomplete="off">
+  <div id="qlist"></div>
+</div>
+<div id="banner" class="glass"><h2 id="banT"></h2><p id="banP"></p></div>
+<div id="intro">
+  <div class="card glass">
+    <div class="logo">DEM<span>ql</span></div>
+    <p>A jellyfish washed up on the shore. Its nerves are the <b>Jellyfishology</b>: every table, metric and relationship behind the business.</p>
+    <ul>
+      <li>Read the question at the top.</li>
+      <li>Poke the glowing nodes with your stick. When two related nodes are awake, the nerve between them lights up.</li>
+      <li>Connect them all and the answer surfaces, with the SQL that produced it.</li>
+      <li>Every answer raises the tide. Fifty answers carry the jelly home.</li>
+    </ul>
+    <button class="pri" id="bStart">Pick up the stick</button>
+    <small>Drag to look around &middot; scroll to zoom &middot; Space = auto-poke &middot; arrows = change question<br>All data is synthetic and generated in this page. Not real Cigna figures.</small>
+  </div>
+</div>
+
+<script>
+/* DEMql engine: Jellyfishology (semantic layer) + synthetic data + query planner. Runs in the browser. */
+const DEM = (() => {
+  // ---------- seeded random ----------
+  function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const R = rng(20261204);
+  const pick = a => a[Math.floor(R() * a.length)];
+  const wpick = (items, w) => { let s = 0; for (const x of w) s += x; let r = R() * s; for (let i = 0; i < items.length; i++) { r -= w[i]; if (r <= 0) return items[i]; } return items[items.length - 1]; };
+  const pois = lam => { const L = Math.exp(-lam); let k = 0, p = 1; do { k++; p *= R(); } while (p > L); return k - 1; };
+  const logn = s => Math.exp((R() + R() + R() - 1.5) * s * 1.15);
+
+  // ---------- Jellyfishology: entities ----------
+  const ENT = {
+    claim:   { label: 'Medical Claims',   short: 'Claims',        table: 'fact_claim',         alias: 'c',  role: 'fact', date: 'service_date', grain: 'one row per claim line', desc: 'Adjudicated medical claim lines with allowed and paid amounts.', gotcha: 'Reversed lines are excluded from every cost metric. Denied lines pay $0 but still count as rows.' },
+    rx:      { label: 'Pharmacy Claims',  short: 'Pharmacy',      table: 'fact_rx_claim',      alias: 'r',  role: 'fact', date: 'fill_date', grain: 'one row per prescription fill', desc: 'Paid pharmacy fills.', gotcha: 'Rebates are not netted out of paid amount.' },
+    mm:      { label: 'Member Months',    short: 'Member Months', table: 'fact_member_month',  alias: 'mm', role: 'fact', date: 'month_start', grain: 'one row per member per enrolled month', desc: 'Enrollment exposure. The denominator for every PMPM and per-1,000 metric.', gotcha: 'Never join this straight to a claims fact. Aggregate each side first, then join.' },
+    premium: { label: 'Premium',          short: 'Premium',       table: 'fact_premium',       alias: 'pr', role: 'fact', date: 'month_start', grain: 'one row per fully insured member per month', desc: 'Billed premium for fully insured business.', gotcha: 'Self-funded (ASO) clients have no premium rows.' },
+    auth:    { label: 'Prior Authorizations', short: 'Prior Auths', table: 'fact_prior_auth',  alias: 'a',  role: 'fact', date: 'request_date', grain: 'one row per authorization request', desc: 'Prior authorization requests, decisions and turnaround.', gotcha: 'Turnaround is measured in calendar days from request to decision.' },
+    program: { label: 'Care Programs',    short: 'Care Programs', table: 'fact_care_program',  alias: 'cp', role: 'fact', date: 'identified_date', grain: 'one row per member per program per year', desc: 'Members identified for a care program and whether they engaged.', gotcha: 'Identified is not engaged. Use the engaged flag.' },
+    call:    { label: 'Service Calls',    short: 'Service Calls', table: 'fact_service_call',  alias: 'sc', role: 'fact', date: 'call_date', grain: 'one row per inbound call', desc: 'Customer service calls with reason and resolution.', gotcha: 'Transfers are counted once, on the first call.' },
+    member:  { label: 'Members',          short: 'Members',       table: 'dim_member',         alias: 'm',  role: 'dim', grain: 'one row per member', desc: 'Member attributes: state, age band, chronic condition.', gotcha: 'This is the hub. Every fact reaches clients and products through it.' },
+    client:  { label: 'Clients',          short: 'Clients',       table: 'dim_client',         alias: 'cl', role: 'dim', grain: 'one row per employer client', desc: 'Employer groups with funding type and market segment.', gotcha: 'Funding type is ASO (self-funded) or Fully Insured.' },
+    product: { label: 'Products',         short: 'Products',      table: 'dim_product',        alias: 'p',  role: 'dim', grain: 'one row per plan product', desc: 'Plan products members are enrolled in.', gotcha: '' },
+    provider:{ label: 'Providers',        short: 'Providers',     table: 'dim_provider',       alias: 'pv', role: 'dim', grain: 'one row per rendering provider', desc: 'Provider specialty and network status.', gotcha: 'Network status is as of the service date.' },
+    drug:    { label: 'Drugs',            short: 'Drugs',         table: 'dim_drug',           alias: 'd',  role: 'dim', grain: 'one row per drug', desc: 'Drug class and formulary tier.', gotcha: 'Tier is Generic, Brand or Specialty.' },
+    dx:      { label: 'Diagnoses',        short: 'Diagnoses',     table: 'dim_diagnosis',      alias: 'dx', role: 'dim', grain: 'one row per diagnosis code', desc: 'Diagnosis codes rolled up to a clinical category.', gotcha: 'Category comes from the primary diagnosis only.' },
+  };
+  // many-to-one joins only: [from, to, key]
+  const JOINS = [
+    ['claim', 'member', 'member_id'], ['rx', 'member', 'member_id'], ['mm', 'member', 'member_id'], ['premium', 'member', 'member_id'],
+    ['auth', 'member', 'member_id'], ['program', 'member', 'member_id'], ['call', 'member', 'member_id'],
+    ['member', 'client', 'client_id'], ['member', 'product', 'product_id'],
+    ['claim', 'provider', 'provider_id'], ['auth', 'provider', 'provider_id'], ['rx', 'drug', 'drug_id'], ['claim', 'dx', 'diagnosis_id'],
+  ];
+  function path(from, to) { // directed BFS along many-to-one joins (prevents fan-out)
+    if (from === to) return [];
+    const prev = { [from]: null }, queue = [from];
+    while (queue.length) {
+      const cur = queue.shift();
+      for (const j of JOINS) if (j[0] === cur && !(j[1] in prev)) { prev[j[1]] = j; if (j[1] === to) { const out = []; let n = to; while (prev[n]) { out.unshift(prev[n]); n = prev[n][0]; } return out; } queue.push(j[1]); }
+    }
+    return null;
+  }
+
+  // ---------- attributes you can group or filter by ----------
+  const pad = n => String(n).padStart(2, '0');
+  const ATTR = {
+    client:    { label: 'Client', ent: 'client', sql: 'cl.client_name', get: r => r.m.client.name },
+    funding:   { label: 'Funding type', ent: 'client', sql: 'cl.funding_type', get: r => r.m.client.funding },
+    segment:   { label: 'Segment', ent: 'client', sql: 'cl.segment', get: r => r.m.client.segment },
+    product:   { label: 'Product', ent: 'product', sql: 'p.product_name', get: r => r.m.product.name },
+    state:     { label: 'State', ent: 'member', sql: 'm.state', get: r => r.m.state },
+    age:       { label: 'Age band', ent: 'member', sql: 'm.age_band', get: r => r.m.age, ordered: true },
+    condition: { label: 'Chronic condition', ent: 'member', sql: 'm.chronic_condition', get: r => r.m.cond },
+    specialty: { label: 'Specialty', ent: 'provider', sql: 'pv.specialty', get: r => r.pv.specialty },
+    network:   { label: 'Network status', ent: 'provider', sql: 'pv.network_status', get: r => r.pv.network },
+    drug_class:{ label: 'Drug class', ent: 'drug', sql: 'd.drug_class', get: r => r.d.cls },
+    tier:      { label: 'Tier', ent: 'drug', sql: 'd.tier', get: r => r.d.tier },
+    dx:        { label: 'Diagnosis category', ent: 'dx', sql: 'dx.category', get: r => r.dx.cat },
+    pos:       { label: 'Place of service', ent: 'claim', sql: 'c.place_of_service', get: r => r.pos },
+    svc:       { label: 'Service type', ent: 'auth', sql: 'a.service_type', get: r => r.svc },
+    program:   { label: 'Program', ent: 'program', sql: 'cp.program_name', get: r => r.prog },
+    reason:    { label: 'Call reason', ent: 'call', sql: 'sc.call_reason', get: r => r.reason },
+    month:     { label: 'Month', time: 'month', get: r => r.yr + '-' + pad(r.mo), ordered: true },
+    year:      { label: 'Year', time: 'year', get: r => r.yr, ordered: true },
+  };
+  const attrSql = (k, f) => { const a = ATTR[k], al = ENT[f].alias, dc = ENT[f].date; return a.time === 'month' ? `DATE_TRUNC('month', ${al}.${dc})` : a.time === 'year' ? `YEAR(${al}.${dc})` : a.sql; };
+  const avail = (f, k) => { const a = ATTR[k]; return !!a.time || a.ent === f || path(f, a.ent) !== null; };
+
+  // ---------- metrics ----------
+  const MEDPAID = { f: 'claim', w: r => r.status !== 'REVERSED', wsql: "c.claim_status <> 'REVERSED'", v: r => r.paid, vsql: 'c.paid_amt' };
+  const RXPAID = { f: 'rx', v: r => r.paid, vsql: 'r.paid_amt' };
+  const MMS = { f: 'mm' };
+  const PAIDLINE = (extra, sql) => ({ f: 'claim', w: r => r.status === 'PAID' && extra(r), wsql: "c.claim_status = 'PAID' AND " + sql });
+  const GROUPS = [
+    { id: 'service', label: 'Service' }, { id: 'care', label: 'Care' }, { id: 'access', label: 'Access' }, { id: 'cost', label: 'Cost' },
+    { id: 'util', label: 'Utilization' }, { id: 'rx', label: 'Pharmacy' }, { id: 'mbr', label: 'Membership' },
+  ];
+  const MET = {
+    paid_med:   { label: 'Paid medical cost', fmt: 'usd0', grp: 'cost', def: 'Plan paid amount on non-reversed claim lines.', num: [MEDPAID] },
+    allowed:    { label: 'Allowed cost', fmt: 'usd0', grp: 'cost', def: 'Contracted allowed amount on non-reversed claim lines.', num: [{ f: 'claim', w: MEDPAID.w, wsql: MEDPAID.wsql, v: r => r.allowed, vsql: 'c.allowed_amt' }] },
+    pmpm:       { label: 'Medical PMPM', fmt: 'usd', grp: 'cost', def: 'Paid medical cost divided by member months. Each side is aggregated on its own, then joined.', num: [MEDPAID], den: MMS },
+    tc_pmpm:    { label: 'Total cost of care PMPM', fmt: 'usd', grp: 'cost', def: 'Medical plus pharmacy paid cost, divided by member months.', num: [MEDPAID, RXPAID], den: MMS },
+    oon_share:  { label: 'Out-of-network share', fmt: 'pct', grp: 'cost', def: 'Share of paid medical cost that went to out-of-network providers.', num: [{ f: 'claim', needs: ['provider'], w: r => r.status !== 'REVERSED' && r.pv.network === 'OUT', wsql: "c.claim_status <> 'REVERSED' AND pv.network_status = 'OUT'", v: r => r.paid, vsql: 'c.paid_amt' }], den: MEDPAID },
+    denial_rate:{ label: 'Claim denial rate', fmt: 'pct', grp: 'cost', def: 'Denied claim lines as a share of all non-reversed lines.', num: [{ f: 'claim', w: r => r.status === 'DENIED', wsql: "c.claim_status = 'DENIED'" }], den: { f: 'claim', w: MEDPAID.w, wsql: MEDPAID.wsql } },
+    er_k:       { label: 'ER visits per 1,000', fmt: 'num1', grp: 'util', def: 'Paid ER claim lines per 1,000 members per year (12,000 member months).', num: [PAIDLINE(r => r.pos === 'ER', "c.place_of_service = 'ER'")], den: MMS, scale: 12000 },
+    admits_k:   { label: 'Admits per 1,000', fmt: 'num1', grp: 'util', def: 'Paid inpatient admissions per 1,000 members per year.', num: [PAIDLINE(r => r.admit === 1, 'c.is_admission = 1')], den: MMS, scale: 12000 },
+    alos:       { label: 'Average length of stay', fmt: 'days', grp: 'util', def: 'Inpatient days divided by paid admissions.', num: [{ f: 'claim', w: r => r.status === 'PAID' && r.admit === 1, wsql: "c.claim_status = 'PAID' AND c.is_admission = 1", v: r => r.los, vsql: 'c.length_of_stay' }], den: PAIDLINE(r => r.admit === 1, 'c.is_admission = 1') },
+    readmit:    { label: '30-day readmission rate', fmt: 'pct', grp: 'util', def: 'Paid admissions followed by a readmission within 30 days, over all paid admissions.', num: [PAIDLINE(r => r.readmit === 1, 'c.is_readmit_30d = 1')], den: PAIDLINE(r => r.admit === 1, 'c.is_admission = 1') },
+    tele_share: { label: 'Telehealth share of visits', fmt: 'pct', grp: 'util', def: 'Telehealth visits as a share of office plus telehealth visits.', num: [PAIDLINE(r => r.pos === 'Telehealth', "c.place_of_service = 'Telehealth'")], den: PAIDLINE(r => r.pos === 'Telehealth' || r.pos === 'Office', "c.place_of_service IN ('Telehealth', 'Office')") },
+    rx_paid:    { label: 'Pharmacy paid cost', fmt: 'usd0', grp: 'rx', def: 'Plan paid amount on pharmacy fills.', num: [RXPAID] },
+    rx_pmpm:    { label: 'Pharmacy PMPM', fmt: 'usd', grp: 'rx', def: 'Pharmacy paid cost divided by member months.', num: [RXPAID], den: MMS },
+    gdr:        { label: 'Generic dispensing rate', fmt: 'pct', grp: 'rx', def: 'Generic fills as a share of all fills.', num: [{ f: 'rx', needs: ['drug'], w: r => r.d.tier === 'Generic', wsql: "d.tier = 'Generic'" }], den: { f: 'rx' } },
+    spec_share: { label: 'Specialty share of spend', fmt: 'pct', grp: 'rx', def: 'Specialty-tier paid cost as a share of pharmacy paid cost.', num: [{ f: 'rx', needs: ['drug'], w: r => r.d.tier === 'Specialty', wsql: "d.tier = 'Specialty'", v: r => r.paid, vsql: 'r.paid_amt' }], den: RXPAID },
+    mm:         { label: 'Member months', fmt: 'int', grp: 'mbr', def: 'Count of enrolled member-month rows.', num: [MMS] },
+    members:    { label: 'Unique members', fmt: 'int', grp: 'mbr', def: 'Distinct members with at least one enrolled month.', num: [{ f: 'mm', distinct: true }] },
+    premium:    { label: 'Premium', fmt: 'usd0', grp: 'mbr', def: 'Billed premium for fully insured business.', num: [{ f: 'premium', v: r => r.amt, vsql: 'pr.premium_amt' }] },
+    mlr:        { label: 'Medical loss ratio', fmt: 'pct', grp: 'mbr', def: 'Medical plus pharmacy paid cost divided by premium. Fully insured business only.', num: [MEDPAID, RXPAID], den: { f: 'premium', v: r => r.amt, vsql: 'pr.premium_amt' } },
+    auth_count: { label: 'Prior auth requests', fmt: 'int', grp: 'access', def: 'Count of prior authorization requests.', num: [{ f: 'auth' }] },
+    auth_k:     { label: 'Prior auths per 1,000', fmt: 'num1', grp: 'access', def: 'Prior authorization requests per 1,000 members per year.', num: [{ f: 'auth' }], den: MMS, scale: 12000 },
+    auth_appr:  { label: 'Prior auth approval rate', fmt: 'pct', grp: 'access', def: 'Approved requests as a share of all decided requests.', num: [{ f: 'auth', w: r => r.decision === 'APPROVED', wsql: "a.decision = 'APPROVED'" }], den: { f: 'auth' } },
+    auth_tat:   { label: 'Prior auth turnaround', fmt: 'days', grp: 'access', def: 'Average calendar days from request to decision.', num: [{ f: 'auth', v: r => r.tat, vsql: 'a.turnaround_days' }], den: { f: 'auth' } },
+    prog_members:{ label: 'Members identified', fmt: 'int', grp: 'care', def: 'Members identified for a care program.', num: [{ f: 'program' }] },
+    eng_rate:   { label: 'Program engagement rate', fmt: 'pct', grp: 'care', def: 'Engaged members as a share of members identified.', num: [{ f: 'program', w: r => r.engaged === 1, wsql: 'cp.is_engaged = 1' }], den: { f: 'program' } },
+    calls_k:    { label: 'Calls per 1,000', fmt: 'num1', grp: 'service', def: 'Inbound service calls per 1,000 members per year.', num: [{ f: 'call' }], den: MMS, scale: 12000 },
+    fcr:        { label: 'First-call resolution', fmt: 'pct', grp: 'service', def: 'Calls resolved on the first contact, over all calls.', num: [{ f: 'call', w: r => r.fcr === 1, wsql: 'sc.resolved_first_call = 1' }], den: { f: 'call' } },
+    aht:        { label: 'Average handle time', fmt: 'min', grp: 'service', def: 'Average minutes per call.', num: [{ f: 'call', v: r => r.mins, vsql: 'sc.handle_minutes' }], den: { f: 'call' } },
+  };
+
+  // ---------- synthetic data ----------
+  const DATA = { claim: [], rx: [], mm: [], premium: [], auth: [], program: [], call: [] };
+  (function build() {
+    const clients = [['Blue Heron Logistics', 'ASO', 'National', 1.0], ['Saltmarsh Foods', 'Fully Insured', 'Middle Market', 1.14], ['Kelp & Co. Retail', 'ASO', 'National', 0.9], ['Tidewater Robotics', 'Fully Insured', 'Select', 0.84], ['Driftwood Hotels', 'ASO', 'Middle Market', 1.22], ['Pelican Air', 'ASO', 'National', 1.05], ['Coral Ridge Schools', 'Fully Insured', 'Middle Market', 0.97], ['Lighthouse Energy', 'Fully Insured', 'Select', 1.1]]
+      .map(c => ({ name: c[0], funding: c[1], segment: c[2], risk: c[3] }));
+    const products = [['Open Access Plus', 1], ['PPO', 1.05], ['HDHP + HSA', 0.8], ['LocalPlus', 0.95], ['HMO', 0.9]].map(p => ({ name: p[0], util: p[1] }));
+    const states = ['TN', 'TX', 'FL', 'PA', 'CT', 'AZ', 'IL', 'GA'], erState = { TX: 1.5, FL: 1.7, GA: 1.3 }, oonState = { AZ: 0.15, GA: 0.12, TX: 0.09 };
+    const ages = ['0-17', '18-34', '35-49', '50-64', '65+'], ageRisk = [0.55, 0.7, 1, 1.5, 2.1], agePrem = [0.5, 0.8, 1, 1.45, 1.95];
+    const conds = ['None', 'Diabetes', 'Hypertension', 'Asthma/COPD', 'Heart Disease', 'Depression/Anxiety', 'Cancer', 'Musculoskeletal'];
+    const condW = [52, 11, 12, 6, 5, 9, 2, 3], condRisk = { None: 1, Diabetes: 1.8, Hypertension: 1.4, 'Asthma/COPD': 1.5, 'Heart Disease': 2.6, 'Depression/Anxiety': 1.5, Cancer: 4, Musculoskeletal: 1.7 };
+    const specs = ['Primary Care', 'Cardiology', 'Orthopedics', 'Oncology', 'Behavioral Health', 'Emergency Medicine', 'OB/GYN', 'Endocrinology', 'Radiology', 'General Surgery'];
+    const prov = {}; for (const s of specs) { prov[s] = { IN: [], OUT: [] }; for (let i = 0; i < 8; i++) { const n = i < 6 ? 'IN' : 'OUT'; prov[s][n].push({ specialty: s, network: n }); } }
+    const dxCats = ['Musculoskeletal', 'Cardiovascular', 'Cancer', 'Behavioral Health', 'Diabetes', 'Maternity', 'Respiratory', 'Digestive', 'Injury', 'Preventive'];
+    const dxObj = {}; for (const c of dxCats) dxObj[c] = { cat: c };
+    const condDx = { Diabetes: 'Diabetes', Hypertension: 'Cardiovascular', 'Asthma/COPD': 'Respiratory', 'Heart Disease': 'Cardiovascular', 'Depression/Anxiety': 'Behavioral Health', Cancer: 'Cancer', Musculoskeletal: 'Musculoskeletal' };
+    const dxSpec = { Musculoskeletal: 'Orthopedics', Cardiovascular: 'Cardiology', Cancer: 'Oncology', 'Behavioral Health': 'Behavioral Health', Diabetes: 'Endocrinology', Maternity: 'OB/GYN', Respiratory: 'Primary Care', Digestive: 'General Surgery', Injury: 'Orthopedics', Preventive: 'Primary Care' };
+    const tiers = { 'GLP-1': [0, 1, 0], Insulin: [.3, .7, 0], Statins: [.95, .05, 0], Antihypertensives: [.96, .04, 0], Antidepressants: [.9, .1, 0], 'Asthma/COPD': [.4, .6, 0], Oncology: [.2, 0, .8], Immunology: [0, .1, .9], 'Pain/Anti-inflammatory': [.92, .08, 0], Antibiotics: [.97, .03, 0] };
+    const drug = {}; for (const c in tiers) { drug[c] = {}; for (const t of ['Generic', 'Brand', 'Specialty']) drug[c][t] = { cls: c, tier: t }; }
+    const condRx = { Diabetes: [['GLP-1', 'Insulin', 'Statins'], [3, 3, 2]], Hypertension: [['Antihypertensives', 'Statins'], [4, 1]], 'Asthma/COPD': [['Asthma/COPD', 'Antibiotics'], [5, 1]], 'Heart Disease': [['Statins', 'Antihypertensives'], [1, 1]], 'Depression/Anxiety': [['Antidepressants'], [1]], Cancer: [['Oncology', 'Pain/Anti-inflammatory'], [3, 1]], Musculoskeletal: [['Immunology', 'Pain/Anti-inflammatory'], [1, 3]] };
+    const posBase = { Office: 150, Telehealth: 78, Outpatient: 980, ER: 1900, Inpatient: 17500 };
+    const progOf = { Diabetes: ['Diabetes Care', .54], Hypertension: ['Cardiac Care', .4], 'Heart Disease': ['Cardiac Care', .46], 'Asthma/COPD': ['Respiratory Care', .37], 'Depression/Anxiety': ['Behavioral Coaching', .31], Cancer: ['Oncology Support', .58], Musculoskeletal: ['Musculoskeletal Care', .47] };
+    const svcs = ['Imaging', 'Surgery', 'Specialty Drug', 'DME', 'Inpatient Stay', 'Behavioral Health'], svcW = [34, 18, 16, 10, 12, 10], svcAppr = [.91, .88, .73, .93, .95, .84], svcTat = [1.2, 3.4, 4.7, 2.0, 0.8, 2.6], svcSpec = ['Radiology', 'General Surgery', 'Oncology', 'Orthopedics', 'Cardiology', 'Behavioral Health'];
+    const reasons = ['Claims', 'Benefits', 'ID Card', 'Find Care', 'Billing', 'Prior Auth'], reaW = [28, 24, 10, 14, 14, 10], reaFcr = [.7, .86, .95, .88, .66, .6], reaMin = [9.5, 6.5, 3.2, 5.8, 11.2, 12.4];
+    const cW = [16, 12, 15, 9, 13, 14, 11, 10];
+    for (let i = 0; i < 2400; i++) {
+      const ai = wpick([0, 1, 2, 3, 4], [14, 24, 28, 26, 8]);
+      const m = { id: i, client: wpick(clients, cW), product: wpick(products, [30, 22, 24, 14, 10]), state: pick(states), age: ages[ai], cond: ai === 0 ? wpick(conds, [80, 1, 0, 9, 0, 9, 1, 0]) : wpick(conds, condW) };
+      const risk = ageRisk[ai] * condRisk[m.cond] * m.client.risk, FI = m.client.funding === 'Fully Insured';
+      const start = R() < 0.76 ? 0 : 1 + Math.floor(R() * 17), end = R() < 0.82 ? 23 : Math.min(23, start + 3 + Math.floor(R() * 18));
+      const seenYr = {};
+      for (let idx = start; idx <= end; idx++) {
+        const yr = 2024 + (idx > 11 ? 1 : 0), mo = idx % 12 + 1, trend = 1 + 0.075 * (idx / 12), base = { m, yr, mo };
+        DATA.mm.push(base);
+        if (FI) DATA.premium.push({ m, yr, mo, amt: Math.round(520 * agePrem[ai] * (yr === 2025 ? 1.07 : 1)) });
+        if (m.cond !== 'None' && !seenYr[yr]) { seenYr[yr] = 1; const p = progOf[m.cond]; DATA.program.push({ m, yr, mo, prog: p[0], engaged: R() < p[1] * (m.client.segment === 'National' ? 1.15 : 0.92) * (yr === 2025 ? 1.08 : 1) ? 1 : 0 }); }
+        for (let n = pois(0.42 * Math.pow(risk, 0.6) * m.product.util); n > 0; n--) {
+          const tele = (0.035 + 0.0035 * idx) * (m.cond === 'Depression/Anxiety' ? 2.6 : 1) * (m.product.name === 'HDHP + HSA' ? 1.4 : 1);
+          const pos = wpick(['Office', 'Telehealth', 'Outpatient', 'ER', 'Inpatient'], [0.5, tele, 0.22, 0.034 * (erState[m.state] || 1) * (m.client.name === 'Driftwood Hotels' ? 1.5 : 1), 0.011 * Math.sqrt(risk)]);
+          let cat = condDx[m.cond] && R() < 0.55 ? condDx[m.cond] : wpick(dxCats, [14, 9, 2, 9, 4, (ai === 1 || ai === 2) ? 6 : 0, 11, 10, 9, 18]);
+          if (pos === 'Telehealth' && R() < 0.35) cat = 'Behavioral Health';
+          if (pos === 'ER' && R() < 0.4) cat = 'Injury';
+          const spec = pos === 'ER' ? 'Emergency Medicine' : R() < 0.7 ? dxSpec[cat] : pick(specs);
+          const net = R() < (oonState[m.state] || 0.05) * (pos === 'ER' ? 1.6 : 1) ? 'OUT' : 'IN';
+          const status = wpick(['PAID', 'DENIED', 'REVERSED'], [88, net === 'OUT' ? 22 : 7, 4]);
+          const heavy = cat === 'Cancer' ? 1.9 : cat === 'Cardiovascular' ? 1.35 : cat === 'Musculoskeletal' ? 1.2 : cat === 'Preventive' ? 0.6 : 1;
+          const allowed = status === 'DENIED' ? 0 : Math.round(posBase[pos] * heavy * logn(0.5) * trend * (net === 'OUT' ? 1.2 : 1) * 100) / 100;
+          const row = { m, yr, mo, pos, status, pv: pick(prov[spec][net]), dx: dxObj[cat], allowed, paid: Math.round(allowed * 0.82 * 100) / 100, admit: 0, los: 0, readmit: 0 };
+          if (pos === 'Inpatient') { row.admit = 1; row.los = 1 + pois(cat === 'Maternity' ? 1.4 : cat === 'Cancer' ? 4.6 : cat === 'Cardiovascular' ? 3.8 : cat === 'Behavioral Health' ? 5.2 : 2.6); row.readmit = R() < 0.08 + ({ 'Heart Disease': .12, Diabetes: .06, Cancer: .08, 'Asthma/COPD': .07 }[m.cond] || 0) + (m.client.name === 'Driftwood Hotels' ? .06 : 0) ? 1 : 0; }
+          DATA.claim.push(row);
+        }
+        for (let n = pois(m.cond === 'None' ? 0.22 * ageRisk[ai] : 1.15); n > 0; n--) {
+          let cls;
+          if (m.cond === 'None') cls = wpick(['Statins', 'Antihypertensives', 'Antidepressants', 'Pain/Anti-inflammatory', 'Antibiotics', 'GLP-1'], [2, 2, 2, 4, 5, ai === 0 ? 0 : 0.25 + 0.05 * idx]);
+          else { const o = condRx[m.cond]; cls = wpick(o[0], m.cond === 'Diabetes' ? [1.5 + 0.16 * idx, 3, 2] : o[1]); }
+          const tier = wpick(['Generic', 'Brand', 'Specialty'], tiers[cls].map((w, k) => k === 0 && m.product.name === 'HMO' ? w * 1.6 : w));
+          const basePaid = tier === 'Generic' ? 15 : tier === 'Specialty' ? (cls === 'Oncology' ? 4200 : 2900) : cls === 'GLP-1' ? 960 : cls === 'Insulin' ? 310 : 245;
+          DATA.rx.push({ m, yr, mo, d: drug[cls][tier], paid: Math.round(basePaid * logn(0.3) * (1 + 0.05 * idx / 12) * 100) / 100 });
+        }
+        for (let n = pois(0.022 * Math.sqrt(risk)); n > 0; n--) {
+          const k = wpick([0, 1, 2, 3, 4, 5], svcW);
+          DATA.auth.push({ m, yr, mo, svc: svcs[k], pv: pick(prov[R() < 0.75 ? svcSpec[k] : pick(specs)][R() < 0.12 ? 'OUT' : 'IN']), decision: R() < svcAppr[k] * (m.client.funding === 'ASO' ? 1.02 : 0.97) ? 'APPROVED' : 'DENIED', tat: Math.round(svcTat[k] * logn(0.45) * (yr === 2025 ? 0.86 : 1) * 10) / 10 });
+        }
+        for (let n = pois(0.05 * (mo === 1 ? 1.9 : 1) * (m.client.segment === 'Select' ? 1.25 : 1)); n > 0; n--) {
+          const k = wpick([0, 1, 2, 3, 4, 5], mo === 1 ? [20, 34, 26, 10, 6, 4] : reaW);
+          DATA.call.push({ m, yr, mo, reason: reasons[k], fcr: R() < reaFcr[k] ? 1 : 0, mins: Math.round(reaMin[k] * logn(0.35) * 10) / 10 });
+        }
+      }
+    }
+  })();
+
+  // ---------- compute ----------
+  function aggregate(agg, by, filters) {
+    const out = new Map(), sets = agg.distinct ? new Map() : null; let scanned = 0;
+    rows: for (const r of DATA[agg.f]) {
+      scanned++;
+      for (const [k, val] of filters) if (ATTR[k].get(r) !== val) continue rows;
+      if (agg.w && !agg.w(r)) continue;
+      const key = by ? ATTR[by].get(r) : '_';
+      if (sets) { if (!sets.has(key)) sets.set(key, new Set()); sets.get(key).add(r.m.id); }
+      else out.set(key, (out.get(key) || 0) + (agg.v ? agg.v(r) : 1));
+    }
+    if (sets) for (const [k, s] of sets) out.set(k, s.size);
+    return { map: out, scanned };
+  }
+  function filtersOf(q) { const f = Object.entries(q.f || {}); if (q.by !== 'year' && !(q.f && 'year' in q.f)) f.push(['year', 2025]); return f; }
+  function run(q) {
+    const met = MET[q.m], filters = filtersOf(q), by = q.by || null; let scanned = 0;
+    for (const a of met.num.concat(met.den ? [met.den] : [])) for (const k of filters.map(f => f[0]).concat(by ? [by] : [])) if (!avail(a.f, k)) throw new Error(`${q.m}: attribute ${k} not reachable from ${a.f}`);
+    const nums = met.num.map(a => { const r = aggregate(a, by, filters); scanned += r.scanned; return r.map; });
+    let den = null; if (met.den) { const r = aggregate(met.den, by, filters); scanned += r.scanned; den = r.map; }
+    const keys = den ? [...den.keys()] : [...new Set(nums.flatMap(n => [...n.keys()]))];
+    let rows = keys.map(k => { let n = 0; for (const m of nums) n += m.get(k) || 0; const d = den ? den.get(k) : 1; return { key: k, val: d ? n / d * (met.scale || 1) : null }; }).filter(r => r.val !== null);
+    if (by && ATTR[by].ordered) rows.sort((a, b) => a.key < b.key ? -1 : 1); else rows.sort((a, b) => q.sort === 'asc' ? a.val - b.val : b.val - a.val);
+    if (q.top) rows = rows.slice(0, q.top);
+    return { rows, scalar: !by, byLabel: by ? ATTR[by].label : null, metLabel: met.label, fmt: met.fmt, scanned, trend: !!(by && ATTR[by].time) };
+  }
+
+  // ---------- SQL generation ----------
+  const lit = v => typeof v === 'number' ? v : `'${String(v).replace(/'/g, "''")}'`;
+  function entsFor(agg, by, filters) { const s = new Set(agg.needs || []); for (const k of filters.map(f => f[0]).concat(by ? [by] : [])) { const e = ATTR[k].ent; if (e && e !== agg.f) s.add(e); } return [...s]; }
+  function joinEdges(f, ents) { const seen = new Set(), out = []; for (const e of ents) for (const j of path(f, e) || []) { const id = j[0] + '>' + j[1]; if (!seen.has(id)) { seen.add(id); out.push(j); } } return out; }
+  const joinSql = js => js.map(j => `\n  JOIN ${ENT[j[1]].table} ${ENT[j[1]].alias} ON ${ENT[j[1]].alias}.${j[2]} = ${ENT[j[0]].alias}.${j[2]}`).join('');
+  const aggExpr = (a, inline) => a.distinct ? `COUNT(DISTINCT ${ENT[a.f].alias}.member_id)` : inline && a.wsql ? `SUM(CASE WHEN ${a.wsql} THEN ${a.vsql || 1} ELSE 0 END)` : a.vsql ? `SUM(${a.vsql})` : 'COUNT(*)';
+  const whereSql = (parts) => parts.length ? '\n  WHERE ' + parts.join('\n    AND ') : '';
+  function sql(q) {
+    const met = MET[q.m], filters = filtersOf(q), by = q.by || null, name = q.m, dir = q.sort === 'asc' ? 'ASC' : 'DESC';
+    const fw = f => filters.map(([k, v]) => `${attrSql(k, f)} = ${lit(v)}`);
+    const tail = by ? `\nORDER BY ${ATTR[by].ordered ? '1' : name + ' ' + dir}${q.top ? '\nLIMIT ' + q.top : ''}` : '';
+    const sameFact = met.den && met.num.length === 1 && met.num[0].f === met.den.f;
+    if (!met.den || sameFact) {
+      const a = met.num[0], f = a.f, ents = [...new Set(entsFor(a, by, filters).concat(met.den ? entsFor(met.den, by, filters) : []))];
+      const expr = met.den ? `${aggExpr(a, true)} * ${met.scale || 1}.0\n         / NULLIF(${aggExpr(met.den, true)}, 0)` : aggExpr(a, false);
+      const where = fw(f).concat(!met.den && a.wsql ? [a.wsql] : []);
+      return `SELECT ${by ? attrSql(by, f) + ' AS ' + by + ',\n       ' : ''}${expr} AS ${name}\nFROM ${ENT[f].table} ${ENT[f].alias}`.replace(/\nFROM/, '\n  FROM').replace(/^SELECT/, 'SELECT') + joinSql(joinEdges(f, ents)) + whereSql(where) + (by ? `\n  GROUP BY ${attrSql(by, f)}` : '') + tail;
+    }
+    const parts = met.num.map((a, i) => ['n' + (i + 1), a]).concat([['d', met.den]]);
+    const ctes = parts.map(([nm, a]) => `${nm} AS (\n  SELECT ${by ? attrSql(by, a.f) + ' AS k, ' : ''}${aggExpr(a, false)} AS v\n  FROM ${ENT[a.f].table} ${ENT[a.f].alias}` + joinSql(joinEdges(a.f, entsFor(a, by, filters))) + whereSql(fw(a.f).concat(a.wsql ? [a.wsql] : [])) + (by ? `\n  GROUP BY ${attrSql(by, a.f)}` : '') + '\n)');
+    const numSum = met.num.map((_, i) => `COALESCE(n${i + 1}.v, 0)`).join(' + ');
+    const expr = `(${numSum})${met.scale ? ' * ' + met.scale + '.0' : ''} / NULLIF(d.v, 0)`;
+    const from = 'FROM d' + met.num.map((_, i) => by ? `\nLEFT JOIN n${i + 1} ON n${i + 1}.k = d.k` : `\nCROSS JOIN n${i + 1}`).join('');
+    return `WITH ${ctes.join(',\n')}\nSELECT ${by ? 'd.k AS ' + by + ', ' : ''}${expr} AS ${name}\n${from}${tail}`;
+  }
+
+  // ---------- which nodes and relationships a question needs ----------
+  function plan(q) {
+    const met = MET[q.m], filters = filtersOf(q), by = q.by || null, nodes = new Set(['M:' + q.m]), edges = new Set();
+    for (const a of met.num.concat(met.den ? [met.den] : [])) {
+      nodes.add('E:' + a.f); edges.add('M:' + q.m + '|E:' + a.f);
+      for (const j of joinEdges(a.f, entsFor(a, by, filters))) { nodes.add('E:' + j[0]); nodes.add('E:' + j[1]); edges.add('E:' + j[0] + '|E:' + j[1]); }
+    }
+    return { nodes: [...nodes], edges: [...edges] };
+  }
+  const allEdges = () => { const s = new Set(JOINS.map(j => 'E:' + j[0] + '|E:' + j[1])); for (const k in MET) for (const a of MET[k].num.concat(MET[k].den ? [MET[k].den] : [])) s.add('M:' + k + '|E:' + a.f); return [...s]; };
+
+  const nf = (d) => new Intl.NumberFormat('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  function fmt(v, t) {
+    if (v === null || v === undefined || !isFinite(v)) return 'n/a';
+    switch (t) { case 'usd': return '$' + nf(2).format(v); case 'usd0': return '$' + nf(0).format(v); case 'pct': return nf(1).format(v * 100) + '%'; case 'num1': return nf(1).format(v); case 'days': return nf(1).format(v) + ' days'; case 'min': return nf(1).format(v) + ' min'; default: return nf(0).format(v); }
+  }
+
+  // ---------- the 50 questions ----------
+  const Q = [
+    // Cost
+    { ch: 'Cost', d: 1, q: 'What was Cigna Healthcare\'s total paid medical cost in 2025?', m: 'paid_med' },
+    { ch: 'Cost', d: 2, q: 'What is medical PMPM by client for 2025?', m: 'pmpm', by: 'client' },
+    { ch: 'Cost', d: 3, q: 'Which three clients have the highest total cost of care PMPM?', m: 'tc_pmpm', by: 'client', top: 3 },
+    { ch: 'Cost', d: 2, q: 'How did medical PMPM change from 2024 to 2025?', m: 'pmpm', by: 'year' },
+    { ch: 'Cost', d: 2, q: 'What is medical PMPM for each plan product, such as Open Access Plus and LocalPlus?', m: 'pmpm', by: 'product' },
+    { ch: 'Cost', d: 2, q: 'How does PMPM compare between self-funded (ASO) and fully insured clients?', m: 'pmpm', by: 'funding' },
+    { ch: 'Cost', d: 2, q: 'Which five diagnosis categories drive the most paid cost?', m: 'paid_med', by: 'dx', top: 5 },
+    { ch: 'Cost', d: 3, q: 'What share of paid cost goes to out-of-network providers in each state?', m: 'oon_share', by: 'state' },
+    { ch: 'Cost', d: 1, q: 'What is the claim denial rate by place of service?', m: 'denial_rate', by: 'pos' },
+    { ch: 'Cost', d: 2, q: 'Which five provider specialties have the highest allowed cost?', m: 'allowed', by: 'specialty', top: 5 },
+    { ch: 'Cost', d: 2, q: 'How does medical PMPM vary by member age band?', m: 'pmpm', by: 'age' },
+    { ch: 'Cost', d: 2, q: 'What is the month-by-month trend in medical PMPM for 2025?', m: 'pmpm', by: 'month' },
+    { ch: 'Cost', d: 2, q: 'What is total cost of care PMPM by chronic condition?', m: 'tc_pmpm', by: 'condition' },
+    { ch: 'Cost', d: 3, q: 'What is the medical loss ratio for each fully insured client?', m: 'mlr', by: 'client', f: { funding: 'Fully Insured' } },
+    { ch: 'Cost', d: 3, q: 'What is the denial rate on out-of-network claims?', m: 'denial_rate', f: { network: 'OUT' } },
+    // Utilization
+    { ch: 'Utilization', d: 2, q: 'What is the ER visit rate per 1,000 members for each client?', m: 'er_k', by: 'client' },
+    { ch: 'Utilization', d: 2, q: 'Which three states have the highest ER utilization?', m: 'er_k', by: 'state', top: 3 },
+    { ch: 'Utilization', d: 2, q: 'What are inpatient admits per 1,000 by age band?', m: 'admits_k', by: 'age' },
+    { ch: 'Utilization', d: 2, q: 'What is the 30-day readmission rate by chronic condition?', m: 'readmit', by: 'condition' },
+    { ch: 'Utilization', d: 2, q: 'What is average length of stay by diagnosis category?', m: 'alos', by: 'dx' },
+    { ch: 'Utilization', d: 2, q: 'What share of visits are telehealth for each plan product?', m: 'tele_share', by: 'product' },
+    { ch: 'Utilization', d: 1, q: 'How has telehealth share of visits trended by month in 2025?', m: 'tele_share', by: 'month' },
+    { ch: 'Utilization', d: 2, q: 'Do HDHP members use the ER less than members on other products?', m: 'er_k', by: 'product', sort: 'asc' },
+        { ch: 'Utilization', d: 2, q: 'Which three clients have the worst 30-day readmission rates?', m: 'readmit', by: 'client', top: 3 },
+    { ch: 'Utilization', d: 3, q: 'What is the telehealth share of visits for behavioral health diagnoses, by state?', m: 'tele_share', by: 'state', f: { dx: 'Behavioral Health' } },
+    // Pharmacy
+    { ch: 'Pharmacy', d: 1, q: 'What was total pharmacy paid cost in 2025?', m: 'rx_paid' },
+    { ch: 'Pharmacy', d: 2, q: 'What is pharmacy PMPM by client?', m: 'rx_pmpm', by: 'client' },
+    { ch: 'Pharmacy', d: 2, q: 'What is the generic dispensing rate by drug class?', m: 'gdr', by: 'drug_class' },
+    { ch: 'Pharmacy', d: 3, q: 'What share of each client\'s pharmacy spend is specialty drugs?', m: 'spec_share', by: 'client' },
+    { ch: 'Pharmacy', d: 2, q: 'How has GLP-1 spend trended month by month in 2025?', m: 'rx_paid', by: 'month', f: { drug_class: 'GLP-1' } },
+    { ch: 'Pharmacy', d: 1, q: 'Which five drug classes cost the most?', m: 'rx_paid', by: 'drug_class', top: 5 },
+    { ch: 'Pharmacy', d: 3, q: 'How much is each client spending on GLP-1 drugs?', m: 'rx_paid', by: 'client', f: { drug_class: 'GLP-1' } },
+    { ch: 'Pharmacy', d: 2, q: 'What is the generic dispensing rate for each plan product?', m: 'gdr', by: 'product' },
+        { ch: 'Pharmacy', d: 1, q: 'How does pharmacy spend split across generic, brand and specialty tiers?', m: 'rx_paid', by: 'tier' },
+    // Membership
+    { ch: 'Membership', d: 1, q: 'How many member months did each client have in 2025?', m: 'mm', by: 'client' },
+    { ch: 'Membership', d: 1, q: 'How many unique members does Cigna Healthcare cover in each state?', m: 'members', by: 'state' },
+    { ch: 'Membership', d: 2, q: 'How is membership spread across plan products?', m: 'members', by: 'product' },
+    { ch: 'Membership', d: 2, q: 'How much premium did each fully insured client generate?', m: 'premium', by: 'client' },
+    { ch: 'Membership', d: 1, q: 'How did enrollment move month by month through 2025?', m: 'mm', by: 'month' },
+    // Access
+    { ch: 'Access', d: 1, q: 'What is the prior authorization approval rate by service type?', m: 'auth_appr', by: 'svc' },
+    { ch: 'Access', d: 1, q: 'How long does a prior authorization take, by service type?', m: 'auth_tat', by: 'svc' },
+    { ch: 'Access', d: 2, q: 'Which five specialties submit the most prior authorization requests?', m: 'auth_count', by: 'specialty', top: 5 },
+    { ch: 'Access', d: 2, q: 'How many prior auths per 1,000 members does each client generate?', m: 'auth_k', by: 'client' },
+    { ch: 'Access', d: 2, q: 'Did prior authorization turnaround improve from 2024 to 2025?', m: 'auth_tat', by: 'year' },
+    // Care
+    { ch: 'Care', d: 1, q: 'What is the engagement rate for each care program?', m: 'eng_rate', by: 'program' },
+    { ch: 'Care', d: 2, q: 'Which clients have the best care program engagement?', m: 'eng_rate', by: 'client' },
+    { ch: 'Care', d: 1, q: 'How many members were identified for each care program?', m: 'prog_members', by: 'program' },
+    // Service
+    { ch: 'Service', d: 2, q: 'How many service calls per 1,000 members does each client drive?', m: 'calls_k', by: 'client' },
+    { ch: 'Service', d: 1, q: 'What is first-call resolution by call reason?', m: 'fcr', by: 'reason', sort: 'asc' },
+    { ch: 'Service', d: 1, q: 'Which call reasons take the longest to handle?', m: 'aht', by: 'reason' },
+  ];
+
+  return { ENT, JOINS, ATTR, MET, GROUPS, DATA, Q, run, sql, plan, allEdges, fmt, path };
+})();
+if (typeof module !== 'undefined') module.exports = DEM;
+
+</script>
+<script>
+/* DEMql jellyfish scene + game. Hand-rolled 3D on a 2D canvas, no libraries. */
+(() => {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const cv = $('#sea'), ctx = cv.getContext('2d');
+  const TAU = Math.PI * 2, HP = Math.PI / 2;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
+  let W = 0, H = 0, F = 0, DPR = 1, time = 0, CX = 0, CY = 0, panX = 0;
+
+  // ---------- camera ----------
+  const CAM0 = { yaw: 0.06, pitch: 0.44, dist: 10.2 };
+  const cam = { ...CAM0, tx: 0, ty: 0.7, tz: 1.6 };
+  let cyaw, syaw, cpit, spit, camX, camY, camZ, horizonY;
+  function setCam() {
+    cyaw = Math.cos(cam.yaw); syaw = Math.sin(cam.yaw); cpit = Math.cos(cam.pitch); spit = Math.sin(cam.pitch);
+    camX = cam.tx + cam.dist * cpit * syaw; camY = cam.ty + cam.dist * spit; camZ = cam.tz + cam.dist * cpit * cyaw;
+    CX = W / 2 - panX; CY = H * (W < H ? 0.4 : 0.54); horizonY = CY - F * spit / cpit;
+  }
+  function toCam(x, y, z) { const dx = x - camX, dy = y - camY, dz = z - camZ, d0 = -(dx * syaw + dz * cyaw); return [dx * cyaw - dz * syaw, dy * cpit + d0 * spit, -dy * spit + d0 * cpit]; }
+  function proj(x, y, z) { const c = toCam(x, y, z); if (c[2] < 0.3) return null; const s = F / c[2]; return { x: CX + c[0] * s, y: CY - c[1] * s, s, d: c[2] }; }
+  function groundAt(sx, sy) { // screen point -> ground plane y=0
+    const xc = (sx - CX) / F, yv = -(sy - CY) / F, dy = yv * cpit - spit, d0 = yv * spit + cpit;
+    if (dy >= -1e-4) return null;
+    const dx = xc * cyaw - d0 * syaw, dz = -xc * syaw - d0 * cyaw, t = -camY / dy;
+    return [camX + dx * t, 0, camZ + dz * t];
+  }
+  function polyPath(pts) { // world polygon -> near-clipped screen path
+    const cs = pts.map(p => toCam(p[0], p[1], p[2])), out = [], N = 0.3;
+    for (let i = 0; i < cs.length; i++) { const a = cs[i], b = cs[(i + 1) % cs.length], ai = a[2] >= N, bi = b[2] >= N; if (ai) out.push(a); if (ai !== bi) { const t = (N - a[2]) / (b[2] - a[2]); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, N]); } }
+    if (out.length < 3) return false;
+    ctx.beginPath(); out.forEach((c, i) => { const s = F / c[2], x = CX + c[0] * s, y = CY - c[1] * s; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.closePath(); return true;
+  }
+  function linePath(pts, upto = 1) { // world polyline -> screen path; returns last projected point
+    ctx.beginPath(); let on = false, last = null; const n = Math.min(pts.length, Math.max(2, Math.ceil(pts.length * upto)));
+    for (let i = 0; i < n; i++) { const p = proj(pts[i][0], pts[i][1], pts[i][2]); if (!p) { on = false; continue; } on ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); on = true; last = p; }
+    return last;
+  }
+
+  // ---------- game state ----------
+  const Q = DEM.Q, ALL_EDGES = DEM.allEdges();
+  const S = { qi: 0, awake: new Set(), need: new Set(), plan: null, lit: {}, discovered: new Set(), solved: new Set(), solvedNow: false, shells: 0, hints: true, tide: 0, finale: false, vital: 0 };
+  let LIFT = 0, shoreBase = -4.2;
+
+  // ---------- jellyfish geometry ----------
+  const BR = 2.9, BH = 1.55, NR = 9, NS = 32, NV = (NR + 1) * NS;
+  const U = new Float32Array(NV), V = new Float32Array(NV), VP = new Array(NV);
+  const breath = fi => (0.03 + 0.05 * S.vital) * Math.sin(time * 1.7 - fi * 3.2) * (0.3 + 0.7 * fi);
+  function bellPt(fi, th, disp) {
+    const ph = fi * HP, sr = Math.sin(ph), cr = Math.max(0, Math.cos(ph));
+    let rr = BR * Math.pow(sr, 0.85); if (fi > 0.85) rr *= 1 + 0.045 * Math.cos(8 * th) * (fi - 0.85) / 0.15;
+    const y = (BH * Math.pow(cr, 0.75)) * (1 - 0.11 * Math.cos(th - 0.7)) + 0.03, x = rr * Math.cos(th), z = rr * Math.sin(th);
+    const nx = x, ny = (y + 0.5) * 1.6, nz = z, nl = Math.hypot(nx, ny, nz) || 1;
+    return [x + 0.1 * y + nx / nl * disp, y + ny / nl * disp + LIFT, z + nz / nl * disp, nx / nl, ny / nl, nz / nl];
+  }
+  const vidx = (fi, th) => clamp(Math.round(fi * NR), 0, NR) * NS + ((Math.round(th / TAU * NS) % NS) + NS) % NS;
+  const bellAt = (fi, th, lift) => bellPt(fi, th, U[vidx(fi, th)] + breath(fi) + lift);
+  function bellImpulse(i0, j0, power) { for (let i = 0; i <= NR; i++) for (let j = 0; j < NS; j++) { let dj = Math.abs(j - j0); dj = Math.min(dj, NS - dj) * (0.25 + 0.75 * i / NR); const di = i - i0; V[i * NS + j] -= power * Math.exp(-(di * di + dj * dj * 0.5) / 3.2); } }
+  function bellStep(dt) {
+    for (let k = 0; k < 2; k++) { const h = dt / 2;
+      for (let i = 0; i <= NR; i++) for (let j = 0; j < NS; j++) { const id = i * NS + j, u = U[id]; let sum = U[i * NS + (j + 1) % NS] + U[i * NS + (j + NS - 1) % NS], c = 2; if (i > 0) { sum += U[id - NS]; c++; } if (i < NR) { sum += U[id + NS]; c++; } V[id] += (-(i === NR ? 240 : 55) * u - 3.4 * V[id] + 230 * (sum / c - u)) * h; }
+      for (let id = 0; id < NV; id++) U[id] = clamp(U[id] + V[id] * h, -0.6, 0.6);
+    }
+  }
+
+  // tentacles: one per metric group
+  const TREL = [-1.55, -1.05, -0.55, -0.12, 0.3, 0.75, 1.4], TLEN = [2.9, 3.2, 3.4, 3.6, 3.5, 3.3, 2.9], NPT = 30;
+  const TENT = DEM.GROUPS.map((g, k) => ({ g, a: HP + TREL[k], L: TLEN[k], A: 0.22 + 0.08 * ((k * 7) % 3), fq: 1.1 + 0.17 * ((k * 5) % 4), ph: k * 1.9, kick: 0, pts: [] }));
+  function tentPoint(k, s) {
+    const T = TENT[k], u = s / T.L, ca = Math.cos(T.a), sa = Math.sin(T.a);
+    const w = (T.A * Math.sin(s * T.fq + T.ph) + 0.16 * Math.sin(s * 2.9 + T.ph * 2)) * Math.min(1, s / 1.1) + (0.05 + 0.2 * LIFT) * Math.sin(time * 1.1 + s * 1.4 + k) * u + T.kick * 0.22 * Math.sin(s * 5 - time * 16) * u;
+    return [BR * 0.95 * ca + ca * s * 0.94 - sa * w, 0.07 + 0.32 * Math.exp(-s * 2.4) + LIFT * (1 - u * 0.55), BR * 0.95 * sa + sa * s * 0.94 + ca * w];
+  }
+  const THREADS = Array.from({ length: 16 }, (_, i) => ({ a: i / 16 * TAU + 0.2, L: 1.4 + ((i * 37) % 10) / 6, ph: i * 2.3 }));
+
+  // nodes
+  const EPOS = { member: [0.07, 0], client: [0.34, -0.7], product: [0.34, 0.7], call: [0.66, -1.38], program: [0.6, -0.93], auth: [0.66, -0.47], claim: [0.58, 0.02], rx: [0.66, 0.5], mm: [0.6, 0.95], premium: [0.66, 1.4], provider: [0.92, -0.24], dx: [0.92, 0.27], drug: [0.92, 0.76] };
+  const NODES = {}, NODE_LIST = [];
+  for (const k in DEM.ENT) { const e = DEM.ENT[k]; NODES['E:' + k] = { id: 'E:' + k, kind: 'ent', key: k, label: e.short, role: e.role, fi: EPOS[k][0], th: HP + EPOS[k][1], kick: 0, pos: [0, 0, 0], p: null }; }
+  DEM.GROUPS.forEach((g, gi) => { const ms = Object.keys(DEM.MET).filter(k => DEM.MET[k].grp === g.id); ms.forEach((k, j) => { NODES['M:' + k] = { id: 'M:' + k, kind: 'met', key: k, label: DEM.MET[k].label, ti: gi, s: 0.85 + (j + 0.5) * (TLEN[gi] - 0.95) / ms.length, kick: 0, pos: [0, 0, 0], p: null }; }); });
+  for (const id in NODES) NODE_LIST.push(NODES[id]);
+
+  function edgePath(eid) {
+    const [a, b] = eid.split('|'), A = NODES[a], B = NODES[b], pts = [];
+    let from;
+    if (A.kind === 'met') { const T = TENT[A.ti], bi = Math.round(A.s / T.L * (NPT - 1)); for (let i = bi; i >= 0; i--) { const q = T.pts[i]; pts.push([q[0], q[1] + 0.05, q[2]]); } from = [1, T.a]; }
+    else from = [A.fi, A.th];
+    for (let i = (A.kind === 'met' ? 1 : 0); i <= 9; i++) { const f = i / 9, q = bellAt(lerp(from[0], B.fi, f), lerp(from[1], B.th, f), 0.06); pts.push(q); }
+    return pts;
+  }
+
+  // ---------- scenery data ----------
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const SPECK = Array.from({ length: 260 }, () => ({ x: -16 + rnd() * 32, z: -5 + rnd() * 16, c: rnd() < 0.5 }));
+  const GLINT = Array.from({ length: 70 }, () => ({ x: -45 + rnd() * 90, z: -6 - rnd() * rnd() * 60, ph: rnd() * 9, sp: 1 + rnd() * 2 }));
+  const DECOR = [['star', -5.6, 1.4, 0.4, 0.42, '#ff9a7a'], ['star', 6.3, 4.6, 1.2, 0.33, '#ffb38a'], ['shell', -4.3, 5.6, 0.5, 0.36, '#fff3e6'], ['shell', 5.2, -1.0, 2.1, 0.3, '#ffe1d2'], ['shell', -7.2, -1.6, 1.0, 0.34, '#f5e8ff'], ['shell', 2.9, 7.2, 3.0, 0.3, '#fff3e6'], ['wood', -6.8, 3.6, 0.5, 1, '#b08a5c']]
+    .map(d => ({ t: d[0], x: d[1], z: d[2], r: d[3], sz: d[4], c: d[5] }));
+  for (let i = 0; i < 16; i++) DECOR.push({ t: 'peb', x: -12 + rnd() * 24, z: -3 + rnd() * 12, r: rnd() * 3, sz: 0.08 + rnd() * 0.12, c: ['#d9c3a0', '#c9b79c', '#e8d9c0', '#bfae96'][i % 4] });
+  const CLOUDS = [[0.1, 0.3, 1], [0.42, 0.55, 0.7], [0.7, 0.25, 1.2], [0.95, 0.6, 0.8]];
+  const swash = () => 0.55 * Math.sin(time * 0.55) + 0.2 * Math.sin(time * 1.3);
+  const shoreZ = x => shoreBase + swash() + 0.18 * Math.sin(x * 0.7 + time * 0.9) + 0.1 * Math.sin(x * 1.9 - time * 1.4);
+
+  // ---------- particles ----------
+  const parts = [], texts = [];
+  function burst(x, y, z, n, col, o = {}) { for (let i = 0; i < n && parts.length < 420; i++) { const a = rnd() * TAU, sp = (o.sp || 1.6) * (0.3 + rnd()); parts.push({ x, y, z, vx: Math.cos(a) * sp, vy: (o.up || 1.6) * (0.4 + rnd()), vz: Math.sin(a) * sp, g: o.g === undefined ? 5 : o.g, life: 0, max: (o.life || 0.8) * (0.6 + rnd() * 0.6), r: (o.r || 0.05) * (0.6 + rnd()), c: col }); } }
+  const say = (pos, txt, c = '#0f4c5c') => texts.push({ x: pos[0], y: pos[1] + 0.35, z: pos[2], txt, c, life: 0 });
+
+  // ---------- audio ----------
+  let AC = null, master = null, soundOn = true;
+  function audio() {
+    if (AC) return; try {
+      AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = soundOn ? 0.5 : 0; master.connect(AC.destination);
+      const len = AC.sampleRate * 2, buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0); let b = 0; for (let i = 0; i < len; i++) { b = b * 0.98 + (Math.random() * 2 - 1) * 0.02; d[i] = b * 6; }
+      const src = AC.createBufferSource(); src.buffer = buf; src.loop = true; const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; const g = AC.createGain(); g.gain.value = 0.05;
+      const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = 0.09; lg.gain.value = 0.04; lfo.connect(lg).connect(g.gain); lfo.start(); src.connect(lp).connect(g).connect(master); src.start();
+    } catch (e) { AC = null; }
+  }
+  function blip(f, dur = 0.18, type = 'sine', vol = 0.22, slide = 1.5, delay = 0) {
+    if (!AC) return; const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + delay; o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * slide, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.03);
+  }
+
+  // ---------- HUD ----------
+  const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  function hud() {
+    $('#sShell').textContent = S.shells; $('#sRel').textContent = S.discovered.size; $('#sRelN').textContent = '/' + ALL_EDGES.length;
+    $('#sTide').textContent = S.solved.size; $('#tideBar').style.width = (S.solved.size / Q.length * 100) + '%';
+    const litN = S.plan.edges.filter(e => S.lit[e]).length, left = S.plan.nodes.filter(n => !S.awake.has(n)).length;
+    $('#qhint').innerHTML = S.solvedNow ? 'Answered. Poke around, or move on.' : litN === 0 && S.awake.size === 0 ? (S.hints ? `Poke the <b>${S.plan.nodes.length} glowing nodes</b> to wake the nerves between them.` : `Find the <b>${S.plan.nodes.length} nodes</b> that answer this.`) : `<b>${litN} of ${S.plan.edges.length}</b> relationships connected &middot; ${left} node${left === 1 ? '' : 's'} to go`;
+  }
+  function loadQ(i) {
+    S.qi = (i + Q.length) % Q.length; const q = Q[S.qi]; S.plan = DEM.plan(q); S.need = new Set(S.plan.nodes); S.awake = new Set(); S.lit = {}; S.solvedNow = false; auto.on = false;
+    $('#qch').textContent = q.ch; $('#qnum').textContent = `Q${S.qi + 1} / ${Q.length}`; $('#qtext').textContent = q.q;
+    $('#qdiff').innerHTML = [1, 2, 3].map(n => `<i class="${n <= q.d ? 'on' : ''}"></i>`).join('');
+    $('#answer').classList.remove('show'); hud(); drawList();
+  }
+  function showAnswer() {
+    const q = Q[S.qi], res = DEM.run(q), met = DEM.MET[q.m], max = Math.max(...res.rows.map(r => Math.abs(r.val)), 1e-9);
+    let h = '';
+    if (res.scalar) h += `<div class="big">${DEM.fmt(res.rows[0].val, res.fmt)}</div><div class="biglab">${esc(met.label)}, 2025${q.f ? ' &middot; ' + Object.entries(q.f).map(([k, v]) => esc(DEM.ATTR[k].label + ' = ' + v)).join(', ') : ''}</div>`;
+    else h += `<table><tr><th>${esc(res.byLabel)}</th><th></th><th>${esc(met.label)}</th></tr>` + res.rows.map(r => `<tr><td>${esc(r.key)}</td><td class="b"><i style="width:${Math.max(3, Math.abs(r.val) / max * 100)}%"></i></td><td>${DEM.fmt(r.val, res.fmt)}</td></tr>`).join('') + '</table>';
+    h += '<div class="sect">How the Jellyfishology answered it</div><div class="path">' + S.plan.nodes.map(id => { const n = NODES[id]; return `<span class="${n.kind === 'met' ? 'm' : n.role === 'dim' ? 'd' : ''}">${esc(n.kind === 'met' ? n.label : DEM.ENT[n.key].table)}</span>`; }).join('') + `</div><p class="def"><b>${esc(met.label)}:</b> ${esc(met.def)}</p>`;
+    const sql = esc(DEM.sql(q)).replace(/'[^']*'/g, m => `<i>${m}</i>`).replace(/\b(WITH|SELECT|FROM|LEFT JOIN|CROSS JOIN|JOIN|ON|WHERE|AND|GROUP BY|ORDER BY|LIMIT|AS|CASE|WHEN|THEN|ELSE|END|SUM|COUNT|DISTINCT|COALESCE|NULLIF|YEAR|DATE_TRUNC|DESC|ASC|IN)\b/g, '<b>$1</b>');
+    h += `<div class="sect">Generated SQL</div><pre>${sql}</pre><div class="fine">Computed live in this page from ${res.scanned.toLocaleString()} synthetic rows across ${(n => n + (n === 1 ? ' table' : ' tables'))(S.plan.nodes.filter(n => n[0] === 'E').length)}. Fictional clients. Not real Cigna data.</div>`;
+    $('#ansbody').innerHTML = h; $('#ansbody').scrollTop = 0; $('#answer').classList.add('show');
+  }
+  function showInfo(id) {
+    const n = NODES[id], el = $('#info'); let h;
+    if (n.kind === 'met') { const m = DEM.MET[n.key]; h = `<div class="k">Jellyfishology &middot; metric</div><h3>${esc(m.label)}</h3><p>${esc(m.def)}</p><p class="g">Reads from ${[...new Set(m.num.concat(m.den ? [m.den] : []).map(a => DEM.ENT[a.f].label))].map(esc).join(' + ')}</p>`; }
+    else { const e = DEM.ENT[n.key]; h = `<div class="k">Jellyfishology &middot; ${e.role === 'fact' ? 'fact table' : 'dimension'}</div><h3>${esc(e.label)}</h3><p><code>${e.table}</code> &middot; ${esc(e.grain)}</p><p>${esc(e.desc)}</p>${e.gotcha ? `<p class="g">Watch out: ${esc(e.gotcha)}</p>` : ''}`; }
+    el.innerHTML = h; el.classList.add('show'); clearTimeout(showInfo.t); showInfo.t = setTimeout(() => el.classList.remove('show'), 9000);
+  }
+  function drawList() {
+    const f = $('#qsearch').value.trim().toLowerCase(); let h = '', ch = '';
+    Q.forEach((q, i) => { if (f && !(q.q + ' ' + q.ch + ' ' + DEM.MET[q.m].label).toLowerCase().includes(f)) return; if (q.ch !== ch) { ch = q.ch; h += `<h4>${ch}</h4>`; } h += `<div class="q${i === S.qi ? ' cur' : ''}${S.solved.has(i) ? ' done' : ''}" data-i="${i}"><em>${S.solved.has(i) ? '&#10003;' : i + 1}</em><span>${esc(q.q)}</span></div>`; });
+    $('#qlist').innerHTML = h || '<p style="font-weight:700;font-size:13px">No question matches that filter.</p>';
+  }
+  function banner(t, p, ms = 2600) { $('#banT').textContent = t; $('#banP').textContent = p; $('#banner').classList.add('show'); clearTimeout(banner.t); banner.t = setTimeout(() => $('#banner').classList.remove('show'), ms); }
+
+  // ---------- poking ----------
+  function pokeNode(id) {
+    const n = NODES[id]; n.kick = 1; showInfo(id);
+    if (n.kind === 'ent') bellImpulse(Math.round(n.fi * NR), ((Math.round(n.th / TAU * NS) % NS) + NS) % NS, 1.6); else TENT[n.ti].kick = 1;
+    if (S.solvedNow) { blip(520, 0.12, 'sine', 0.12, 1.2); burst(...n.pos, 6, '#ffffff', { r: 0.04, g: -1 }); return; }
+    if (!S.need.has(id)) { say(n.pos, 'Not needed for this one', '#9a6b4f'); blip(170, 0.16, 'triangle', 0.2, 0.7); burst(...n.pos, 5, '#d9c3a0', { r: 0.04 }); return; }
+    if (S.awake.has(id)) { blip(600, 0.08, 'sine', 0.1, 1.1); return; }
+    S.awake.add(id); blip(392 * Math.pow(2, S.awake.size / 6), 0.2, 'sine', 0.24, 1.5); burst(...n.pos, 14, n.kind === 'met' ? '#ff9d8c' : '#7fe8dd', { r: 0.05, g: -0.5, up: 1.2 });
+    let fresh = 0;
+    for (const e of S.plan.edges) { const [a, b] = e.split('|'); if (S.awake.has(a) && S.awake.has(b) && !S.lit[e]) { S.lit[e] = time; const isNew = !S.discovered.has(e); S.discovered.add(e); S.shells += isNew ? 10 : 4; fresh++; say(NODES[b].pos, isNew ? '+10 new relationship' : '+4', '#0b7f7a'); blip(660, 0.25, 'triangle', 0.16, 1.5, 0.08 * fresh); blip(990, 0.3, 'sine', 0.12, 1.0, 0.08 * fresh + 0.09); } }
+    hud();
+    if (S.plan.edges.every(e => S.lit[e])) setTimeout(solve, 850, S.qi);
+  }
+  function solve(qi) {
+    if (qi !== S.qi || S.solvedNow) return; S.solvedNow = true; const first = !S.solved.has(S.qi); S.solved.add(S.qi); if (first) S.shells += 20 * Q[S.qi].d;
+    for (let id = 0; id < NV; id++) V[id] += 1.3; TENT.forEach(T => T.kick = 0.8);
+    burst(0, BH + 0.3 + LIFT, 0, 60, '#ffffff', { sp: 2.6, up: 3, g: 2, life: 1.3, r: 0.06 }); burst(0, BH + LIFT, 0, 30, '#ffc24b', { sp: 2, up: 2.6, g: 2, life: 1.2 });
+    [523, 659, 784, 1047].forEach((f, i) => blip(f, 0.32, 'triangle', 0.18, 1, i * 0.09));
+    showAnswer(); hud(); drawList();
+    if (S.solved.size === Q.length && !S.finale) { S.finale = true; banner('The tide is in', 'All 50 answered. The jelly swims again.', 6000); }
+    else if (first && S.solved.size % 10 === 0) banner(`Tide rising: ${S.solved.size} of 50`, 'The water is getting closer.');
+  }
+  function pokeAt(x, y) {
+    ptr.pokeT = 0;
+    let best = null, bd = 1e9; for (const n of NODE_LIST) { if (!n.p) continue; const d = Math.hypot(n.p.x - x, n.p.y - y), r = Math.max(20, n.rad * 1.7); if (d < r && d < bd) { bd = d; best = n; } }
+    if (best) return pokeNode(best.id);
+    let vi = -1, vd = 1e9; for (let id = NS; id < NV; id++) { const p = VP[id]; if (!p) continue; const d = Math.hypot(p.x - x, p.y - y); if (d < vd) { vd = d; vi = id; } }
+    if (vi >= 0 && vd < Math.max(18, VP[vi].s * 0.2)) { bellImpulse(Math.floor(vi / NS), vi % NS, 2.4); const w = VP[vi].w; burst(w[0], w[1], w[2], 9, '#ffffff', { r: 0.045, g: -1.5, up: 0.9, life: 1 }); blip(210, 0.22, 'sine', 0.22, 0.6); return; }
+    for (let k = 0; k < TENT.length; k++) for (const q of TENT[k].pts) { const p = proj(q[0], q[1], q[2]); if (p && Math.hypot(p.x - x, p.y - y) < 13) { TENT[k].kick = 1; blip(300, 0.14, 'sine', 0.14, 0.8); return; } }
+    const g = groundAt(x, y); if (!g) return;
+    if (g[2] < shoreZ(g[0])) { burst(g[0], 0.05, g[2], 14, '#ffffff', { sp: 1.2, up: 2.6, r: 0.05, life: 0.7 }); blip(880, 0.1, 'sine', 0.1, 0.5); }
+    else { burst(g[0], 0.03, g[2], 12, '#e6cf9f', { sp: 1.1, up: 1.8, r: 0.05, life: 0.6 }); blip(120, 0.09, 'triangle', 0.2, 0.6); }
+  }
+
+  // ---------- input ----------
+  const ptr = { x: -999, y: -999, over: false, down: false, sx: 0, sy: 0, drag: false, pokeT: 1, seen: 0 };
+  const touches = new Map(); let pinch = 0, hover = null;
+  const auto = { on: false, wait: 0 };
+  cv.addEventListener('pointerdown', e => { audio(); touches.set(e.pointerId, [e.clientX, e.clientY]); ptr.down = true; ptr.drag = false; ptr.sx = ptr.x = e.clientX; ptr.sy = ptr.y = e.clientY; ptr.over = true; ptr.seen = time; auto.on = false; try { cv.setPointerCapture(e.pointerId); } catch (_) { } if (touches.size === 2) { const t = [...touches.values()]; pinch = Math.hypot(t[0][0] - t[1][0], t[0][1] - t[1][1]); ptr.drag = true; } });
+  cv.addEventListener('pointermove', e => {
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (touches.size === 2) { const t = [...touches.values()], d = Math.hypot(t[0][0] - t[1][0], t[0][1] - t[1][1]); if (pinch) cam.dist = clamp(cam.dist * pinch / d, 6.5, 18); pinch = d; return; }
+    const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y; ptr.x = e.clientX; ptr.y = e.clientY; ptr.over = true; ptr.seen = time;
+    if (ptr.down) { if (!ptr.drag && Math.hypot(ptr.x - ptr.sx, ptr.y - ptr.sy) > 7) ptr.drag = true; if (ptr.drag) { cam.yaw = clamp(cam.yaw - dx * 0.005, -1.45, 1.45); cam.pitch = clamp(cam.pitch + dy * 0.004, 0.16, 1.0); } }
+  });
+  const up = e => { touches.delete(e.pointerId); pinch = 0; if (ptr.down && !ptr.drag) pokeAt(e.clientX, e.clientY); if (touches.size === 0) ptr.down = false; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { touches.delete(e.pointerId); ptr.down = false; });
+  cv.addEventListener('pointerleave', () => { if (!ptr.down) ptr.over = false; });
+  cv.addEventListener('wheel', e => { e.preventDefault(); cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.001), 6.5, 18); }, { passive: false });
+  const startAuto = () => { audio(); if (S.solvedNow) { loadQ(S.qi + 1); } auto.on = true; auto.wait = 0.15; if (ptr.x < 0) { ptr.x = W * 0.7; ptr.y = H * 0.8; } };
+  $('#bAuto').onclick = startAuto; $('#bNext').onclick = $('#ansNext').onclick = () => loadQ(S.qi + 1); $('#bPrev').onclick = () => loadQ(S.qi - 1);
+  $('#bHint').onclick = e => { S.hints = !S.hints; e.currentTarget.classList.toggle('on', S.hints); e.currentTarget.textContent = S.hints ? 'Hints on' : 'Hints off'; hud(); };
+  $('#bSound').onclick = e => { soundOn = !soundOn; audio(); if (master) master.gain.value = soundOn ? 0.5 : 0; e.currentTarget.classList.toggle('on', soundOn); e.currentTarget.textContent = soundOn ? 'Sound on' : 'Sound off'; };
+  $('#bView').onclick = () => Object.assign(cam, CAM0);
+  $('#bList').onclick = () => { drawList(); $('#drawer').classList.toggle('show'); }; $('#drClose').onclick = () => $('#drawer').classList.remove('show');
+  $('#ansClose').onclick = () => $('#answer').classList.remove('show');
+  $('#qsearch').oninput = drawList;
+  $('#qlist').onclick = e => { const el = e.target.closest('.q'); if (el) { loadQ(+el.dataset.i); $('#drawer').classList.remove('show'); } };
+  $('#bStart').onclick = () => { audio(); $('#intro').remove(); blip(440, 0.25, 'sine', 0.2, 2); };
+  addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if ($('#intro')) { if (e.key === 'Enter' || e.key === ' ') $('#bStart').click(); return; } if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); startAuto(); } else if (e.key === 'ArrowRight') loadQ(S.qi + 1); else if (e.key === 'ArrowLeft') loadQ(S.qi - 1); else if (e.key === 'Escape') { $('#drawer').classList.remove('show'); $('#answer').classList.remove('show'); } });
+
+  // ---------- drawing ----------
+  function resize() { DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); F = Math.min(H * 0.95, W * (W < H ? 0.92 : 0.62)); }
+  addEventListener('resize', resize);
+
+  function drawSky() {
+    const hy = Math.max(horizonY, -50); let g = ctx.createLinearGradient(0, Math.min(0, hy - 300), 0, hy);
+    g.addColorStop(0, '#a9e0f5'); g.addColorStop(0.6, '#d6f2fa'); g.addColorStop(1, '#fff5dc'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, Math.max(0, hy) + 2);
+    if (hy < 12) return;
+    const sx = W * 0.3 - cam.yaw * W * 0.45, sy = hy * 0.5; g = ctx.createRadialGradient(sx, sy, 0, sx, sy, Math.max(140, hy * 1.5));
+    g.addColorStop(0, 'rgba(255,250,225,1)'); g.addColorStop(0.12, 'rgba(255,244,200,.8)'); g.addColorStop(1, 'rgba(255,244,200,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, hy);
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    for (const c of CLOUDS) { const span = W + 500, x = (((c[0] * span + time * 9 * c[2] - cam.yaw * 500) % span) + span) % span - 250, y = hy * c[1], r = Math.min(34, hy * 0.2) * c[2]; ctx.beginPath(); for (const o of [[-1.5, 0.2, 0.8], [-0.6, -0.25, 1], [0.4, -0.1, 1.15], [1.4, 0.2, 0.75], [0, 0.3, 1.2]]) { ctx.moveTo(x + o[0] * r + o[2] * r, y + o[1] * r); ctx.ellipse(x + o[0] * r, y + o[1] * r, o[2] * r, o[2] * r * 0.62, 0, 0, TAU); } ctx.fill(); }
+  }
+  function drawBeach() {
+    const hy = Math.max(horizonY, 0); let g = ctx.createLinearGradient(0, hy, 0, H); g.addColorStop(0, '#f1dcb2'); g.addColorStop(0.45, '#f8e9c9'); g.addColorStop(1, '#f1d6a4'); ctx.fillStyle = g; ctx.fillRect(0, hy, W, H - hy);
+    // sea
+    const xs = []; for (let x = -72; x <= 72; x += 1.5) xs.push(x);
+    const shore = xs.map(x => [x, 0, shoreZ(x)]), ps = proj(0, 0, shoreBase + swash());
+    const sy = ps ? ps.y : H;
+    // wet sand
+    const wet = xs.map(x => [x, 0, shoreBase + 1.0 + 0.2 * Math.sin(x * 0.6)]).reverse();
+    if (polyPath(shore.concat(wet))) { ctx.fillStyle = 'rgba(176,142,98,.26)'; ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.fill(); }
+    if (polyPath(shore.concat([[320, 0, -320], [-320, 0, -320]]))) {
+      g = ctx.createLinearGradient(0, horizonY, 0, Math.max(sy, horizonY + 10)); g.addColorStop(0, '#4fb9d3'); g.addColorStop(0.45, '#73d3d9'); g.addColorStop(0.85, '#a6e9df'); g.addColorStop(1, '#d2f6ec'); ctx.fillStyle = g; ctx.fill();
+      ctx.save(); ctx.clip();
+      const sx = W * 0.3 - cam.yaw * W * 0.45; g = ctx.createLinearGradient(sx - 160, 0, sx + 160, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,252,230,.2)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(sx - 160, horizonY, 320, Math.max(0, sy - horizonY) * 0.8);
+      ctx.strokeStyle = '#fff'; ctx.lineCap = 'round';
+      for (const s of GLINT) { const a = Math.sin(time * s.sp + s.ph); if (a < 0.2) continue; const p = proj(s.x, 0, s.z + shoreBase + 4.2); if (!p) continue; ctx.globalAlpha = (a - 0.2) * 0.75; ctx.lineWidth = Math.max(1, p.s * 0.03); ctx.beginPath(); ctx.moveTo(p.x - p.s * 0.22, p.y); ctx.lineTo(p.x + p.s * 0.22, p.y); ctx.stroke(); }
+      for (let k = 0; k < 4; k++) { const ph = (time * 0.07 + k / 4) % 1, z = lerp(-30, shoreBase - 0.7, ph * ph); ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.5; ctx.lineWidth = 1 + 3 * ph; linePath(xs.map(x => [x, 0, z + 0.35 * Math.sin(x * 0.45 + k * 2 + time * 0.3)])); ctx.stroke(); }
+      ctx.globalAlpha = 1; ctx.restore();
+    }
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = Math.max(2.5, F * 0.006); linePath(shore); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2; ctx.setLineDash([10, 9]); linePath(shore.map(p => [p[0], 0, p[2] - 0.3 - 0.1 * Math.sin(p[0] * 2 + time)])); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.setLineDash([4, 12]); linePath(shore.map(p => [p[0], 0, p[2] - 0.75])); ctx.stroke(); ctx.setLineDash([]);
+    // sand detail
+    for (const s of SPECK) { if (s.z < shoreZ(s.x) + 0.2) continue; const p = proj(s.x, 0, s.z); if (!p) continue; ctx.fillStyle = s.c ? 'rgba(170,128,80,.3)' : 'rgba(255,255,255,.6)'; const r = Math.max(0.7, p.s * 0.018); ctx.fillRect(p.x, p.y, r * 1.6, r); }
+    ctx.lineCap = 'round';
+    for (const r of RIPS) { if (r.z < shoreZ(r.x) + 0.4) continue; const pts = []; for (let i = 0; i <= 8; i++) { const x = r.x + r.L * i / 8; pts.push([x, 0, r.z + 0.14 * Math.sin(x * 1.3 + r.ph)]); } ctx.strokeStyle = 'rgba(178,138,92,.1)'; ctx.lineWidth = 2; linePath(pts); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.lineWidth = 1; linePath(pts.map(q => [q[0], 0, q[2] - 0.06])); ctx.stroke(); }
+    for (let x = -24; x <= 24; x += 0.9) { const f = Math.sin(x * 7.3) * 0.5 + 0.5, p = proj(x + 0.3 * Math.sin(x * 3.1), 0, shoreZ(x) + 0.08 + 0.12 * f); if (!p) continue; ctx.fillStyle = `rgba(255,255,255,${0.35 + 0.4 * f})`; ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(0.8, p.s * (0.02 + 0.025 * f)), 0, TAU); ctx.fill(); }
+    for (const d of DECOR) {
+      if (d.z < shoreZ(d.x) - 0.3) continue; const p = proj(d.x, 0, d.z); if (!p) continue; const sq = clamp(camY / p.d, 0.15, 1);
+      ctx.save(); ctx.translate(p.x, p.y); ctx.scale(p.s * d.sz, p.s * d.sz * sq); ctx.rotate(d.r - cam.yaw);
+      ctx.fillStyle = 'rgba(120,90,50,.18)'; ctx.beginPath(); ctx.ellipse(0.12, 0.16, 1.05, 1.05, 0, 0, TAU); ctx.fill(); ctx.fillStyle = d.c;
+      if (d.t === 'star') { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, r = i % 2 ? 0.42 : 1; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath(); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; ctx.fillRect(Math.cos(a) * 0.5 - 0.05, Math.sin(a) * 0.5 - 0.05, 0.1, 0.1); } }
+      else if (d.t === 'shell') { ctx.beginPath(); ctx.moveTo(0, 0.7); ctx.arc(0, 0, 1, Math.PI * 0.95, Math.PI * 2.05); ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(200,150,130,.6)'; ctx.lineWidth = 0.06; for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(0, 0.7); ctx.lineTo(Math.sin(i * 0.42), -Math.cos(i * 0.42)); ctx.stroke(); } }
+      else if (d.t === 'wood') { ctx.fillStyle = '#b08a5c'; ctx.beginPath(); ctx.roundRect(-1.3, -0.14, 2.6, 0.28, 0.14); ctx.fill(); ctx.fillStyle = '#c9a57a'; ctx.fillRect(-1.1, -0.1, 2.2, 0.06); }
+      else { ctx.beginPath(); ctx.ellipse(0, 0, 1, 0.7, 0, 0, TAU); ctx.fill(); }
+      ctx.restore();
+    }
+  }
+  const HAIRS = Array.from({ length: 150 }, (_, i) => ({ th: i / 150 * TAU, L: 0.14 + 0.26 * ((i * 53) % 17) / 17, ph: i * 1.7 }));
+  const GRAINS = Array.from({ length: 60 }, (_, i) => ({ fi: 0.12 + ((i * 0.618) % 1) * 0.85, th: (i * 2.399) % TAU, r: 0.012 + ((i * 7) % 5) * 0.005, c: i % 3 }));
+  const RIPS = Array.from({ length: 22 }, (_, i) => ({ x: -15 + ((i * 0.618) % 1) * 30, z: -1.5 + ((i * 0.381) % 1) * 13, L: 0.9 + (i % 5) * 0.35, ph: i * 1.3 }));
+  function drawTentacles() {
+    // wet patch, moisture halo and caustic light under the jelly
+    const o = proj(0.05, 0, 0);
+    if (o) {
+      const sq = clamp(camY / o.d, 0.1, 1), sc = 1 - LIFT * 0.4, rx = BR * 1.32 * o.s * sc, ry = rx * sq;
+      ctx.save(); ctx.translate(o.x, o.y); ctx.scale(1, ry / rx);
+      let g = ctx.createRadialGradient(0, 0, rx * 0.15, 0, 0, rx); g.addColorStop(0, 'rgba(140,100,62,.34)'); g.addColorStop(0.72, 'rgba(150,112,72,.24)'); g.addColorStop(1, 'rgba(150,112,72,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rx, 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 16; i++) { const a = i * 2.4 + time * 0.22 * (i % 2 ? 1 : -1), rr = rx * 0.66 * (0.2 + 0.8 * ((i * 37) % 11) / 11), cx = Math.cos(a) * rr, cy = Math.sin(a) * rr, cr = rx * (0.08 + 0.05 * Math.sin(time * 1.3 + i)); const cg = ctx.createRadialGradient(cx, cy, 0, cx, cy, cr); cg.addColorStop(0, `rgba(255,236,246,${0.2 * (1 - LIFT)})`); cg.addColorStop(1, 'rgba(255,236,246,0)'); ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(cx, cy, cr, 0, TAU); ctx.fill(); }
+      ctx.globalCompositeOperation = 'source-over'; ctx.restore();
+      ctx.strokeStyle = `rgba(255,255,255,${0.4 * (1 - LIFT)})`; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(o.x, o.y, rx * 0.93, ry * 0.93, 0, 0, TAU); ctx.stroke();
+    }
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    // long fine tentacles
+    ctx.strokeStyle = 'rgba(236,190,232,.42)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (const t of THREADS) { let on = false; for (let i = 0; i <= 12; i++) { const s = t.L * 1.3 * i / 12, w = 0.2 * Math.sin(s * 2.2 + t.ph) + 0.05 * Math.sin(time * 1.3 + s * 2 + t.ph); const p = proj(BR * 0.98 * Math.cos(t.a) + Math.cos(t.a) * s - Math.sin(t.a) * w, 0.03 + 0.2 * Math.exp(-s * 3) + LIFT * (1 - i / 16), BR * 0.98 * Math.sin(t.a) + Math.sin(t.a) * s + Math.cos(t.a) * w); if (!p) { on = false; continue; } on ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); on = true; } }
+    ctx.stroke();
+    // ruffled oral arms
+    TENT.forEach((T, k) => {
+      T.pts.length = 0; for (let i = 0; i < NPT; i++) T.pts.push(tentPoint(k, T.L * i / (NPT - 1)));
+      const Lp = [], Rp = [], Cp = [];
+      for (let i = 0; i < NPT; i++) {
+        const a = T.pts[Math.max(0, i - 1)], b = T.pts[Math.min(NPT - 1, i + 1)], q = T.pts[i];
+        let tx = b[0] - a[0], tz = b[2] - a[2]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+        const u = i / (NPT - 1), sd = T.L * u, base = (0.27 - 0.16 * u) * (1 - 0.75 * Math.pow(u, 4));
+        const fl = 1 + 0.36 * Math.sin(sd * 13 + T.ph + time * 0.7) + 0.16 * Math.sin(sd * 31 + T.ph * 3);
+        const fr = 1 + 0.36 * Math.sin(sd * 13 + T.ph + 1.9 + time * 0.7) + 0.16 * Math.sin(sd * 29 + T.ph * 2);
+        Lp.push(proj(q[0] - tz * base * fl, q[1] + 0.02, q[2] + tx * base * fl)); Rp.push(proj(q[0] + tz * base * fr, q[1] + 0.02, q[2] - tx * base * fr)); Cp.push(proj(q[0], q[1] + 0.03, q[2]));
+      }
+      if (Lp.some(p => !p) || Rp.some(p => !p)) return;
+      const shape = (dx, dy) => { ctx.beginPath(); Lp.forEach((p, i) => i ? ctx.lineTo(p.x + dx, p.y + dy) : ctx.moveTo(p.x + dx, p.y + dy)); for (let i = NPT - 1; i >= 0; i--) ctx.lineTo(Rp[i].x + dx, Rp[i].y + dy); ctx.closePath(); };
+      ctx.fillStyle = 'rgba(120,85,50,.13)'; shape(3, 5); ctx.fill();
+      const g = ctx.createLinearGradient(Cp[0].x, Cp[0].y, Cp[NPT - 1].x, Cp[NPT - 1].y);
+      g.addColorStop(0, `hsla(${322 + 10 * Math.sin(k)},72%,84%,.66)`); g.addColorStop(0.6, `hsla(${300 + 8 * Math.sin(k)},62%,87%,.5)`); g.addColorStop(1, 'hsla(275,55%,90%,.28)');
+      ctx.fillStyle = g; shape(0, 0); ctx.fill();
+      ctx.lineWidth = 1.1; ctx.strokeStyle = 'rgba(214,104,178,.45)';
+      for (const E of [Lp, Rp]) { ctx.beginPath(); E.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); }
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 0.8;
+      for (const E of [Lp, Rp]) { ctx.beginPath(); E.forEach((p, i) => i ? ctx.lineTo(p.x, p.y - 1) : ctx.moveTo(p.x, p.y - 1)); ctx.stroke(); }
+      ctx.strokeStyle = 'rgba(206,86,160,.42)'; ctx.lineWidth = 1.4; ctx.beginPath(); Cp.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
+      const tip = T.pts[NPT - 1], tp = proj(tip[0] + Math.cos(T.a) * 0.5, 0, tip[2] + Math.sin(T.a) * 0.5);
+      if (tp && LIFT < 0.1) { const sq = clamp(camY / tp.d, 0.2, 1); ctx.save(); ctx.translate(tp.x, tp.y); ctx.scale(1, sq + 0.25); ctx.font = `italic 800 ${Math.max(9, tp.s * 0.17)}px Georgia,"Times New Roman",serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillText(T.g.label, 1, 1.5); ctx.fillStyle = 'rgba(138,98,56,.6)'; ctx.fillText(T.g.label, 0, 0); ctx.restore(); }
+    });
+  }
+  const quadOrder = Array.from({ length: NR * NS }, (_, i) => i), quadDepth = new Float32Array(NR * NS);
+  function drawBell() {
+    for (let i = 0; i <= NR; i++) for (let j = 0; j < NS; j++) { const id = i * NS + j, fi = i / NR, w = bellPt(fi, j / NS * TAU, U[id] + breath(fi)), p = proj(w[0], w[1], w[2]); if (p) p.w = w; VP[id] = p; }
+    for (let q = 0; q < NR * NS; q++) { const a = VP[q], c = VP[q + NS]; quadDepth[q] = a && c ? (a.d + c.d) / 2 : 0; }
+    quadOrder.sort((a, b) => quadDepth[b] - quadDepth[a]);
+    const L = [-0.42, 0.82, 0.39];
+    for (const q of quadOrder) {
+      const i = Math.floor(q / NS), j = q % NS, a = VP[q], b = VP[i * NS + (j + 1) % NS], c = VP[(i + 1) * NS + (j + 1) % NS], d = VP[q + NS]; if (!a || !b || !c || !d) continue;
+      const n = d.w, vx = camX - n[0], vy = camY - n[1], vz = camZ - n[2], vl = Math.hypot(vx, vy, vz), facing = (n[3] * vx + n[4] * vy + n[5] * vz) / vl;
+      const diff = Math.max(0, n[3] * L[0] + n[4] * L[1] + n[5] * L[2]);
+            const fi = (i + 0.5) / NR, th = j / NS * TAU, fres = Math.pow(1 - Math.max(0, facing), 2.2);
+      const hue = 268 + 22 * Math.sin(th * 2 + time * 0.12) - 40 * fi + 30 * fres;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.closePath();
+      ctx.fillStyle = `hsla(${hue},${46 + 20 * S.vital}%,${78 + 14 * diff}%,${facing > 0 ? 0.26 + 0.5 * fres + 0.08 * fi : 0.2})`; ctx.fill();
+    }
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const ctr = proj(0.05, BH * 0.35 + LIFT, 0); if (ctr) { const r = BR * ctr.s * 0.95, g = ctx.createRadialGradient(ctr.x, ctr.y - r * 0.15, 0, ctr.x, ctr.y, r); g.addColorStop(0, 'rgba(176,150,226,.2)'); g.addColorStop(0.7, 'rgba(206,170,232,.12)'); g.addColorStop(1, 'rgba(206,170,232,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(ctr.x, ctr.y, r, r * clamp(camY / ctr.d, 0.25, 1) * 1.1, 0, 0, TAU); ctx.fill(); }
+    // radial canals that branch toward the rim
+    ctx.strokeStyle = 'rgba(255,255,255,.34)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (let j = 0; j < 16; j++) for (const br of (j % 2 ? [0] : [-1, 1])) { let on = false; for (let i = 0; i <= 10; i++) { const fi = 0.1 + 0.88 * i / 10, th = j / 16 * TAU + 0.035 * Math.sin(fi * 9 + j) + br * 0.07 * clamp((fi - 0.55) / 0.4, 0, 1), w = bellAt(fi, th, 0.012), p = proj(w[0], w[1], w[2]); if (!p) { on = false; continue; } on ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); on = true; } }
+    ctx.stroke();
+    // four horseshoe gonads
+    ctx.save(); ctx.shadowColor = 'rgba(240,130,190,.5)'; ctx.shadowBlur = 8;
+    for (let k = 0; k < 4; k++) {
+      const c0 = k * HP + Math.PI / 4, pts = [];
+      for (let t = 0; t <= 26; t++) { const ph = -0.8 * Math.PI + 1.6 * Math.PI * t / 26, w = bellAt(0.3 + 0.12 * Math.cos(ph), c0 + 0.42 * Math.sin(ph), 0.02); pts.push(proj(w[0], w[1], w[2])); }
+      if (pts.some(p => !p)) continue; const sz = pts[13].s;
+      for (const [col, wd] of [['hsla(318,58%,72%,.34)', 0.17], ['hsla(332,72%,82%,.42)', 0.09], ['rgba(255,236,246,.45)', 0.022]]) { ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, wd * sz); ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); }
+    }
+    ctx.restore();
+    // ring canal and frilled rim
+    for (const st of [['rgba(206,150,226,.5)', 6], ['rgba(255,214,240,.65)', 2.6], ['rgba(255,255,255,.95)', 1]]) { ctx.strokeStyle = st[0]; ctx.lineWidth = st[1]; ctx.beginPath(); for (let j = 0; j <= NS; j++) { const p = VP[NR * NS + j % NS]; if (p) j ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); } ctx.stroke(); }
+    // fine marginal tentacles lying on the sand
+    ctx.strokeStyle = 'rgba(255,232,248,.62)'; ctx.lineWidth = 0.8; ctx.beginPath();
+    for (const h of HAIRS) { const r0 = bellAt(1, h.th, 0), ca = Math.cos(h.th), sa = Math.sin(h.th); let on = false; for (let i = 0; i <= 4; i++) { const sd = h.L * i / 4, w = 0.05 * Math.sin(sd * 18 + h.ph + time * 0.9), p = proj(r0[0] + ca * sd - sa * w, Math.max(0.01, r0[1] * (1 - i / 3)), r0[2] + sa * sd + ca * w); if (!p) { on = false; continue; } on ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); on = true; } }
+    ctx.stroke();
+    // sand grains stuck to the wet bell
+    for (const gr of GRAINS) { const w = bellAt(gr.fi, gr.th, 0.02), p = proj(w[0], w[1], w[2]); if (!p) continue; ctx.fillStyle = gr.c === 0 ? 'rgba(186,146,98,.75)' : gr.c === 1 ? 'rgba(226,200,160,.85)' : 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(0.8, gr.r * p.s), 0, TAU); ctx.fill(); }
+    // scattered wet glints where the surface catches the sun
+    { const hx0 = L[0], hy0 = L[1], hz0 = L[2];
+      for (let id = NS * 2; id < NV; id += 1) { const p = VP[id]; if (!p) continue; const w = p.w, vx = camX - w[0], vy = camY - w[1], vz = camZ - w[2], vl = Math.hypot(vx, vy, vz), hx = hx0 + vx / vl, hy = hy0 + vy / vl, hz = hz0 + vz / vl, hl = Math.hypot(hx, hy, hz), sp = Math.pow(Math.max(0, (w[3] * hx + w[4] * hy + w[5] * hz) / hl), 90); if (sp < 0.3) continue; const tw = 0.7 + 0.3 * Math.sin(time * 3 + id); ctx.fillStyle = `rgba(255,255,255,${sp * tw})`; ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1, p.s * 0.03 * sp), 0, TAU); ctx.fill(); } }
+    // soft inner glow and a long wet highlight
+    const c = proj(0.05, BH * 0.45 + LIFT, 0); if (c) { const r = BR * c.s * 0.85, g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, r), al = 0.1 + 0.26 * S.vital + 0.04 * Math.sin(time * 1.7); g.addColorStop(0, `rgba(255,246,252,${al})`); g.addColorStop(0.55, `rgba(255,210,236,${al * 0.45})`); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, TAU); ctx.fill(); }
+    const lt = Math.atan2(camZ, camX) + 0.8, hl = [];
+    for (let t = 0; t <= 12; t++) { const w = bellAt(0.5 + 0.06 * Math.sin(t / 12 * Math.PI), lt - 0.55 + 1.1 * t / 12, 0.03); hl.push(proj(w[0], w[1], w[2])); }
+    if (hl.every(Boolean)) { ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = Math.max(2, hl[6].s * 0.06); ctx.beginPath(); hl.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = Math.max(1, hl[6].s * 0.018); ctx.stroke(); }
+  }
+  function drawEdges() {
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const e of ALL_EDGES) {
+      const lit = S.lit[e], disc = S.discovered.has(e), isEnt = e[0] === 'E'; if (!lit && !disc && !isEnt) continue;
+      const pts = edgePath(e);
+      if (!lit) { ctx.strokeStyle = disc ? 'rgba(18,167,160,.5)' : 'rgba(255,255,255,.55)'; ctx.lineWidth = disc ? 2.2 : 1.2; linePath(pts); ctx.stroke(); continue; }
+      const pr = clamp((time - lit) / 0.7, 0, 1);
+      ctx.strokeStyle = 'rgba(255,205,90,.4)'; ctx.lineWidth = 10; const head = linePath(pts, pr); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.96)'; ctx.lineWidth = 3.4; linePath(pts, pr); ctx.stroke();
+      ctx.strokeStyle = 'rgba(18,167,160,.95)'; ctx.lineWidth = 2.4; ctx.setLineDash([5, 13]); ctx.lineDashOffset = -time * 46; linePath(pts, pr); ctx.stroke(); ctx.setLineDash([]);
+      if (pr < 1 && head) { const g = ctx.createRadialGradient(head.x, head.y, 0, head.x, head.y, 16); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,205,90,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(head.x, head.y, 16, 0, TAU); ctx.fill(); }
+    }
+  }
+  const COL = { met: [255, 122, 104], fact: [18, 167, 160], dim: [108, 124, 255] };
+  function drawNodes() {
+    for (const n of NODE_LIST) {
+      if (n.kind === 'ent') { const w = bellAt(n.fi, n.th, 0.12); n.pos = [w[0], w[1], w[2]]; }
+      else { const T = TENT[n.ti], f = n.s / T.L * (NPT - 1), i = Math.min(NPT - 2, Math.floor(f)), a = T.pts[i], b = T.pts[i + 1], u = f - i; n.pos = [lerp(a[0], b[0], u), lerp(a[1], b[1], u) + 0.15, lerp(a[2], b[2], u)]; }
+      n.p = proj(n.pos[0], n.pos[1], n.pos[2]); n.kick *= 0.92;
+    }
+    const order = NODE_LIST.filter(n => n.p).sort((a, b) => b.p.d - a.p.d);
+    hover = null; if (ptr.over && !ptr.drag) { let bd = 1e9; for (const n of order) { const d = Math.hypot(n.p.x - ptr.x, n.p.y - ptr.y); if (d < Math.max(20, (n.rad || 10) * 1.7) && d < bd) { bd = d; hover = n.id; } } }
+    for (const n of order) {
+      const p = n.p, c = COL[n.kind === 'met' ? 'met' : n.role], awake = S.awake.has(n.id), need = S.need.has(n.id) && !S.solvedNow && !awake, hov = hover === n.id;
+      const r = n.rad = Math.max(5, (n.kind === 'met' ? 0.11 : n.role === 'fact' ? 0.17 : 0.14) * p.s) * (1 + 0.3 * n.kick * Math.sin(time * 34)) * (hov ? 1.15 : 1);
+      const cc = awake ? [255, 192, 84] : c, lt = cc.map(v => Math.min(255, v + 95));
+      let g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * (awake ? 3.6 : 2.6));
+      g.addColorStop(0, `rgba(${cc},${awake ? 0.55 : 0.3})`); g.addColorStop(1, `rgba(${cc},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r * 3.6, 0, TAU); ctx.fill();
+      g = ctx.createRadialGradient(p.x - r * 0.3, p.y - r * 0.35, 0, p.x, p.y, r);
+      g.addColorStop(0, 'rgba(255,255,255,.97)'); g.addColorStop(0.4, `rgba(${lt},.9)`); g.addColorStop(1, `rgba(${cc},.8)`);
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = Math.max(1, r * 0.09); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.beginPath(); ctx.arc(p.x - r * 0.33, p.y - r * 0.38, r * 0.2, 0, TAU); ctx.fill();
+      if (need && S.hints) { const pu = (time * 1.1 + n.pos[0] * 0.3) % 1; ctx.strokeStyle = `rgba(${c},${0.9 * (1 - pu)})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, r * (1.2 + 1.5 * pu), 0, TAU); ctx.stroke(); ctx.strokeStyle = `rgba(${c},.9)`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.3, 0, TAU); ctx.stroke(); }
+      if (awake) { ctx.strokeStyle = 'rgba(255,181,46,.95)'; ctx.lineWidth = 2.2; ctx.setLineDash([r * 0.6, r * 0.5]); ctx.lineDashOffset = time * 20; ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.45, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
+    }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
+    for (const n of order) {
+      const show = (n.kind === 'ent' && F > 520) || hover === n.id || S.awake.has(n.id) || (S.need.has(n.id) && S.hints && !S.solvedNow); if (!show) continue;
+      const p = n.p, big = hover === n.id, fs = clamp(p.s * 0.15, 10, 14) + (big ? 2 : 0); ctx.font = `800 ${fs}px ui-rounded,"Segoe UI",system-ui,sans-serif`;
+      const y = p.y + n.rad + 4; ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = 3.5; ctx.strokeText(n.label, p.x, y); ctx.fillStyle = n.kind === 'met' ? '#b83e29' : '#0f4c5c'; ctx.fillText(n.label, p.x, y);
+    }
+  }
+  function drawParticles(dt) {
+    for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.life += dt; if (q.life > q.max) { parts.splice(i, 1); continue; } q.vy -= q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; if (q.y < 0.02 && q.g > 0) { q.y = 0.02; q.vy *= -0.3; q.vx *= 0.6; q.vz *= 0.6; } const p = proj(q.x, q.y, q.z); if (!p) continue; ctx.globalAlpha = 1 - q.life / q.max; ctx.fillStyle = q.c; ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1, q.r * p.s), 0, TAU); ctx.fill(); }
+    ctx.globalAlpha = 1; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '900 14px ui-rounded,"Segoe UI",system-ui,sans-serif';
+    for (let i = texts.length - 1; i >= 0; i--) { const t = texts[i]; t.life += dt; if (t.life > 1.5) { texts.splice(i, 1); continue; } const p = proj(t.x, t.y + t.life * 0.5, t.z); if (!p) continue; ctx.globalAlpha = clamp(1.5 - t.life, 0, 1); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 4; ctx.strokeText(t.txt, p.x, p.y); ctx.fillStyle = t.c; ctx.fillText(t.txt, p.x, p.y); }
+    ctx.globalAlpha = 1;
+  }
+  function drawGrade() {
+    let g = ctx.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.35, W / 2, H * 0.55, Math.hypot(W, H) * 0.62);
+    g.addColorStop(0, 'rgba(20,60,80,0)'); g.addColorStop(1, 'rgba(20,60,80,.2)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, 'rgba(255,226,180,.12)'); g.addColorStop(0.5, 'rgba(255,226,180,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  function drawStick() {
+    const touchFade = time - ptr.seen; if (!(ptr.over || auto.on) || (touches.size === 0 && !auto.on && matchMedia('(pointer:coarse)').matches && touchFade > 0.9)) return;
+    const th = Math.sin(clamp(ptr.pokeT, 0, 1) * Math.PI) * 15, ux = 0.5, uy = 0.866, tx = ptr.x - ux * th, ty = ptr.y - uy * th, L = Math.min(300, H * 0.36), nx = -uy, ny = ux;
+    const shape = (ox, oy) => { ctx.beginPath(); ctx.moveTo(tx + ox + nx * 2.2, ty + oy + ny * 2.2); ctx.lineTo(tx + ox + ux * L + nx * 6, ty + oy + uy * L + ny * 6); ctx.lineTo(tx + ox + ux * L - nx * 6, ty + oy + uy * L - ny * 6); ctx.lineTo(tx + ox - nx * 2.2, ty + oy - ny * 2.2); ctx.closePath(); };
+    ctx.fillStyle = 'rgba(90,60,30,.14)'; shape(12, 16); ctx.fill();
+    const g = ctx.createLinearGradient(tx, ty, tx + ux * L, ty + uy * L); g.addColorStop(0, '#c7a174'); g.addColorStop(1, '#8b6841'); ctx.fillStyle = g; shape(0, 0); ctx.fill();
+    ctx.strokeStyle = '#a07a4e'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(tx + ux * L * 0.55, ty + uy * L * 0.55); ctx.lineTo(tx + ux * L * 0.45 + nx * 26, ty + uy * L * 0.45 + ny * 26); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,240,215,.55)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(tx + ux * 8 + nx * 1, ty + uy * 8 + ny * 1); ctx.lineTo(tx + ux * L * 0.9 + nx * 3, ty + uy * L * 0.9 + ny * 3); ctx.stroke();
+    ctx.fillStyle = hover ? '#ffc24b' : '#e0c39c'; ctx.beginPath(); ctx.arc(tx, ty, hover ? 4.5 : 3, 0, TAU); ctx.fill();
+    if (hover) { ctx.strokeStyle = 'rgba(255,194,75,.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(tx, ty, 9 + 2 * Math.sin(time * 8), 0, TAU); ctx.stroke(); }
+  }
+
+  // ---------- loop ----------
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.04, (now - last) / 1000); last = now; time += dt;
+    panX = lerp(panX, W > 1100 && $('#answer').classList.contains('show') ? Math.min(210, (W - 1100) * 0.6 + 60) : 0, Math.min(1, dt * 4));
+    S.tide = lerp(S.tide, S.solved.size / Q.length, dt * 0.8); S.vital = lerp(S.vital, Math.min(1, S.solved.size / 20), dt);
+    shoreBase = lerp(shoreBase, S.finale ? 11 : -4.2 + 1.4 * S.tide, dt * (S.finale ? 0.35 : 1)); LIFT = lerp(LIFT, S.finale && shoreBase > 2 ? 0.45 + 0.12 * Math.sin(time * 1.5) : 0, dt * 1.2);
+    ptr.pokeT = Math.min(1, ptr.pokeT + dt * 5); for (const T of TENT) T.kick *= Math.exp(-dt * 3);
+    bellStep(dt);
+    if (auto.on) {
+      const next = S.plan.nodes.map(id => NODES[id]).find(n => !S.awake.has(n.id));
+      if (!next || S.solvedNow) auto.on = false;
+      else if ((auto.wait -= dt) <= 0 && next.p) { ptr.x = lerp(ptr.x, next.p.x, Math.min(1, dt * 11)); ptr.y = lerp(ptr.y, next.p.y, Math.min(1, dt * 11)); if (Math.hypot(ptr.x - next.p.x, ptr.y - next.p.y) < 5) { ptr.pokeT = 0; pokeNode(next.id); auto.wait = 0.28; } }
+    }
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0); setCam();
+    drawSky(); drawBeach(); drawTentacles(); drawBell(); drawEdges(); drawNodes(); drawParticles(dt); drawGrade(); drawStick();
+    requestAnimationFrame(frame);
+  }
+  resize(); setCam(); loadQ(0); requestAnimationFrame(frame);
+  window.__demql = { S, NODES, loadQ, pokeNode, cam, solve, Q };
+})();
+
+</script>
+</body>
+</html>

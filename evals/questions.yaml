@@ -1,0 +1,75 @@
+# Eval set. One entry per real business question.
+#
+#   id          stable id; never reuse
+#   question    exactly how a business user would ask it (no table or column names)
+#   gold_sql    query a trusted analyst signed off on; its RESULT is the answer key
+#   difficulty  easy | medium | hard
+#   tags        what the question tests (metric names, join traps, filters, time logic)
+#   ordered     true only when row order is part of the answer ("top 3 ...")
+#   tolerance   optional {abs: 0.01, rel: 0.001} override for numeric comparison
+#   verified_by who checked the gold answer
+#
+# Aim for 30+ questions: ~1/3 easy, 1/3 medium, 1/3 hard. Write the hard ones from
+# mistakes analysts have actually made. These five run against sample/sample.db.
+
+questions:
+  - id: C001
+    question: What was total paid medical cost in 2025?
+    difficulty: easy
+    tags: [paid_medical_cost, reversal_filter]
+    verified_by: TODO
+    gold_sql: |
+      SELECT SUM(paid_amt) FROM fact_claim
+      WHERE claim_status <> 'REVERSED' AND service_date BETWEEN '2025-01-01' AND '2025-12-31'
+
+  - id: C002
+    question: How many member months did each client have in 2025?
+    difficulty: easy
+    tags: [member_months, group_by]
+    verified_by: TODO
+    gold_sql: |
+      SELECT m.client_name, COUNT(*) AS member_months
+      FROM fact_member_month mm JOIN dim_member m ON m.member_id = mm.member_id
+      WHERE mm.month_start BETWEEN '2025-01-01' AND '2025-12-31'
+      GROUP BY m.client_name
+
+  - id: C003
+    question: What is PMPM by client for 2025?
+    difficulty: hard
+    tags: [pmpm, fan_out_trap, zero_claim_groups]
+    verified_by: TODO
+    gold_sql: |
+      WITH cost AS (
+        SELECT m.client_name, SUM(c.paid_amt) AS paid
+        FROM fact_claim c JOIN dim_member m ON m.member_id = c.member_id
+        WHERE c.claim_status <> 'REVERSED' AND c.service_date BETWEEN '2025-01-01' AND '2025-12-31'
+        GROUP BY m.client_name),
+      mm AS (
+        SELECT m.client_name, COUNT(*) AS mms
+        FROM fact_member_month x JOIN dim_member m ON m.member_id = x.member_id
+        WHERE x.month_start BETWEEN '2025-01-01' AND '2025-12-31'
+        GROUP BY m.client_name)
+      SELECT mm.client_name, COALESCE(cost.paid, 0) * 1.0 / mm.mms AS pmpm
+      FROM mm LEFT JOIN cost ON cost.client_name = mm.client_name
+
+  - id: C004
+    question: Which three specialties had the highest paid cost in 2025, highest first?
+    difficulty: medium
+    tags: [paid_medical_cost, top_n, provider_join]
+    ordered: true
+    verified_by: TODO
+    gold_sql: |
+      SELECT p.specialty, SUM(c.paid_amt) AS paid
+      FROM fact_claim c JOIN dim_provider p ON p.provider_id = c.provider_id
+      WHERE c.claim_status <> 'REVERSED' AND c.service_date BETWEEN '2025-01-01' AND '2025-12-31'
+      GROUP BY p.specialty ORDER BY paid DESC LIMIT 3
+
+  - id: C005
+    question: What share of 2025 paid cost went to out-of-network providers?
+    difficulty: medium
+    tags: [paid_medical_cost, ratio, network_status]
+    verified_by: TODO
+    gold_sql: |
+      SELECT SUM(CASE WHEN p.network_status = 'OUT' THEN c.paid_amt ELSE 0 END) * 1.0 / SUM(c.paid_amt)
+      FROM fact_claim c JOIN dim_provider p ON p.provider_id = c.provider_id
+      WHERE c.claim_status <> 'REVERSED' AND c.service_date BETWEEN '2025-01-01' AND '2025-12-31'

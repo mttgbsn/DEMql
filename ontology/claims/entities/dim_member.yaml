@@ -1,0 +1,11 @@
+kind: entity
+name: member
+table: dim_member
+role: dimension
+grain: one row per member
+description: Member attributes as of the latest enrollment record.
+columns:
+  - {name: member_id, type: string, description: Primary key}
+  - {name: client_name, type: string, description: Employer group the member belongs to}
+  - {name: funding_type, type: string, description: "ASO (self-funded) or FI (fully insured)"}
+  - {name: state, type: string, description: Two-letter state of residence}

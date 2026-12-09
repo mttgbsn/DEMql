@@ -1,0 +1,14 @@
+kind: metric
+name: pmpm
+label: Paid medical cost PMPM
+status: certified
+signed_off_by: TODO-name
+entity: claim
+depends_on: [paid_medical_cost, member_months]
+definition: Paid medical cost divided by member months, over the same members and period.
+sql: "paid_medical_cost / member_months"
+how_to_compute: >
+  Aggregate paid_medical_cost from fact_claim and member_months from fact_member_month
+  SEPARATELY to the requested dimension (e.g. client_name), then join the two aggregates
+  and divide. Use a LEFT JOIN from the member-month aggregate so groups with zero claims show 0.
+synonyms: [per member per month, cost PMPM]

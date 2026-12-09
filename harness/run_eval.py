@@ -1,0 +1,122 @@
+"""Run the eval set against one or more systems and score by result-set match.
+
+  python -m harness.run_eval --backend sqlite:sample/sample.db --systems gold
+  python -m harness.run_eval --backend databricks --systems bare,ontology,genie --runs 3
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from collections import defaultdict
+from pathlib import Path
+
+import yaml
+
+from .backends import MAX_ROWS, make_backend
+from .compare import compare
+from .ontology import Ontology
+from .systems import make_system
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--ontology", default="ontology/claims")
+    ap.add_argument("--questions", default="evals/questions.yaml")
+    ap.add_argument("--backend", required=True, help="databricks | sqlite:<path>")
+    ap.add_argument("--systems", default="gold", help="comma list: gold,bare,ontology,genie")
+    ap.add_argument("--runs", type=int, default=1, help="repeats per question (LLMs vary)")
+    ap.add_argument("--only", help="comma list of question ids")
+    ap.add_argument("--out", default="results")
+    args = ap.parse_args()
+
+    onto = Ontology(args.ontology)
+    errs = onto.validate()
+    if errs:
+        raise SystemExit("Ontology invalid:\n  " + "\n  ".join(errs))
+    backend = make_backend(args.backend)
+    questions = yaml.safe_load(Path(args.questions).read_text())["questions"]
+    if args.only:
+        keep = set(args.only.split(","))
+        questions = [q for q in questions if q["id"] in keep]
+
+    # Gold answers once.
+    gold = {}
+    for q in questions:
+        _, rows = backend.run(q["gold_sql"])
+        if len(rows) > MAX_ROWS:
+            raise SystemExit(f"{q['id']}: gold result exceeds {MAX_ROWS} rows; aggregate it")
+        gold[q["id"]] = rows
+
+    out_dir = Path(args.out) / time.strftime("%Y%m%d-%H%M%S")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    records = []
+    for sys_name in args.systems.split(","):
+        system = make_system(sys_name.strip(), onto)
+        for q in questions:
+            for run in range(1, args.runs + 1):
+                rec = {"system": system.name, "id": q["id"], "run": run,
+                       "tags": q.get("tags", []), "difficulty": q.get("difficulty", "n/a")}
+                t0 = time.time()
+                try:
+                    ans = system.answer(q, backend)
+                    rec.update(ans)
+                    if not ans["sql"]:
+                        rec.update(ok=False, reason="no SQL produced")
+                    else:
+                        _, rows = backend.run(ans["sql"])
+                        tol = q.get("tolerance", {})
+                        ok, reason = compare(gold[q["id"]], rows, q.get("ordered", False),
+                                             tol.get("abs", 0.01), tol.get("rel", 1e-3))
+                        rec.update(ok=ok, reason=reason)
+                except Exception as e:  # noqa: BLE001
+                    rec.update(ok=False, reason=f"error: {type(e).__name__}: {e}")
+                rec["seconds"] = round(time.time() - t0, 2)
+                records.append(rec)
+                print(f"{'PASS' if rec['ok'] else 'FAIL'}  {system.name:9} {q['id']:8} {rec['reason']}")
+
+    with open(out_dir / "results.jsonl", "w") as f:
+        for r in records:
+            f.write(json.dumps(r, default=str) + "\n")
+    summary = summarize(records)
+    (out_dir / "summary.md").write_text(summary)
+    print("\n" + summary + f"\nSaved to {out_dir}/")
+
+
+def _pct(rs):
+    return f"{100 * sum(r['ok'] for r in rs) / len(rs):.0f}% ({sum(r['ok'] for r in rs)}/{len(rs)})"
+
+
+def summarize(records) -> str:
+    by_sys = defaultdict(list)
+    for r in records:
+        by_sys[r["system"]].append(r)
+    systems = list(by_sys)
+    lines = ["## Accuracy by system", "", "| system | accuracy | avg attempts | avg tokens | avg sec |",
+             "|---|---|---|---|---|"]
+    for s, rs in by_sys.items():
+        n = len(rs)
+        lines.append(f"| {s} | {_pct(rs)} | {sum(r.get('attempts', 0) for r in rs) / n:.1f} "
+                     f"| {sum(r.get('tokens', 0) for r in rs) / n:.0f} "
+                     f"| {sum(r['seconds'] for r in rs) / n:.1f} |")
+
+    for field in ("difficulty", "tags"):
+        groups = defaultdict(lambda: defaultdict(list))
+        for r in records:
+            vals = r[field] if isinstance(r[field], list) else [r[field]]
+            for v in vals:
+                groups[v][r["system"]].append(r)
+        lines += ["", f"## Accuracy by {field}", "", "| " + field + " | " + " | ".join(systems) + " |",
+                  "|" + "---|" * (len(systems) + 1)]
+        for v in sorted(groups):
+            lines.append(f"| {v} | " + " | ".join(
+                _pct(groups[v][s]) if groups[v][s] else "-" for s in systems) + " |")
+
+    fails = [r for r in records if not r["ok"]]
+    lines += ["", f"## Failures ({len(fails)})", ""]
+    lines += [f"- **{r['system']} / {r['id']}** (run {r['run']}): {r['reason']}" for r in fails] or ["None."]
+    return "\n".join(lines) + "\n"
+
+
+if __name__ == "__main__":
+    main()

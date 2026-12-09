@@ -1,0 +1,119 @@
+# DEMql
+
+An ontology format and an eval harness for a natural-language analytics agent on Databricks.
+The point of this starter: prove, with numbers, whether a custom ontology-driven agent beats
+Genie on your own questions before you build anything else.
+
+## What is here
+
+```
+ontology/claims/        example domain (synthetic healthcare claims star schema)
+  domain.yaml           description, SQL dialect, business conventions
+  entities/*.yaml       one file per fact or dimension: grain, columns, joins, gotchas
+  metrics/*.yaml        one file per measure: definition, SQL, status, sign-off
+evals/questions.yaml    the answer key: business question + analyst-verified gold SQL
+harness/
+  ontology.py           loader, validator, prompt renderer
+  backends.py           Databricks and SQLite runners (SELECT-only guard)
+  systems.py            systems under test: gold, bare, ontology, genie
+  compare.py            result-set comparison
+  run_eval.py           runner and scorecard
+sample/                 synthetic SQLite database for offline testing
+demo/                   jellyfish demo (see below)
+```
+
+## Quick start (offline, no credentials)
+
+```
+pip install pyyaml
+python sample/make_sample_db.py sample/sample.db
+python -m harness.ontology ontology/claims
+python -m harness.run_eval --backend sqlite:sample/sample.db --systems gold
+```
+
+`gold` replays the gold SQL and should score 100%. That confirms the pipeline works.
+
+## Run it for real
+
+```
+pip install pyyaml databricks-sql-connector
+
+# warehouse (use a SELECT-only identity)
+set DATABRICKS_SERVER_HOSTNAME=...
+set DATABRICKS_HTTP_PATH=...
+set DATABRICKS_TOKEN=...
+
+# model, via any OpenAI-compatible endpoint such as a LiteLLM proxy
+set LLM_BASE_URL=https://<proxy>/v1
+set LLM_API_KEY=...
+set LLM_MODEL=<model name your proxy exposes>
+
+# Genie (optional)
+set GENIE_SPACE_ID=...
+
+python -m harness.run_eval --backend databricks --systems bare,ontology,genie --runs 3
+```
+
+Set `dialect: databricks` in `domain.yaml` first. Results land in `results/<timestamp>/`
+as `results.jsonl` (every attempt, with the SQL) and `summary.md` (the scorecard).
+
+## The four systems
+
+| system | what it is | why it is there |
+|---|---|---|
+| gold | replays gold SQL | pipeline self-test |
+| bare | model + table and column names only | baseline: what you get with no ontology |
+| ontology | model + the full ontology | the thing you are building |
+| genie | your Genie space | the incumbent you have to beat |
+
+`ontology` minus `bare` is the value of your ontology. `ontology` minus `genie` is the case
+for building at all.
+
+## How scoring works
+
+Each candidate query is executed and its result is compared with the gold result:
+
+- column names and extra columns are ignored
+- row order is ignored unless the question sets `ordered: true`
+- numbers match within a tolerance (default 0.01 absolute or 0.1% relative)
+
+This scores answers, not SQL text, so two differently written correct queries both pass.
+
+## Ontology format in one minute
+
+- **Entity**: `name`, `table`, `role` (fact or dimension), `grain`, `columns`, `joins`, `gotchas`.
+  Grain is a single field, so a grain change is a one-line edit plus a re-run of the evals.
+- **Metric**: `name`, `label`, `status` (draft or certified), `signed_off_by`, `entity`,
+  `definition`, `sql`, optional `depends_on`, `how_to_compute`, `synonyms`.
+  A certified metric without a sign-off fails validation.
+- **Domain**: `conventions` are the unwritten rules every analyst knows (incurred vs paid year,
+  which claims to exclude). These tend to move accuracy the most.
+
+## Working rules
+
+1. Ontology changes go through a pull request. CI runs the validator and the eval set.
+2. Every wrong answer found in real use becomes a new eval question first, then an ontology fix.
+3. Never edit a gold answer to make a failing run pass without the verifier's sign-off.
+
+## Known limits
+
+- Tested here: validator, SQLite backend, comparison logic, runner and scorecard.
+- Not tested here (no credentials or network): the Databricks backend, the LLM systems, and the
+  Genie adapter. The Genie endpoint paths are written from memory; check them against the
+  current Databricks Conversation API docs.
+- The agent is single-shot SQL with error repair. No Python tool, no clarifying questions,
+  no multi-step analysis yet. Add those only after the scorecard says the basics work.
+- It connects as one service identity. Before real users touch it, switch to per-user OAuth so
+  Unity Catalog row filters and column masks apply.
+- The whole ontology is placed in the prompt. Past roughly 50 tables, add retrieval.
+
+## Jellyfish demo
+
+`demo/index.html` is a self-contained browser demo: a moon jelly washed up on the beach whose
+nerves are the Jellyfishology. Poke nodes with a stick to connect relationships and surface
+answers to 50 made-up Cigna Healthcare questions, each with its generated SQL.
+
+- Open `demo/index.html` in any browser. No install, no network.
+- All data is synthetic and generated in the page. Clients are fictional. Not real Cigna figures.
+- Edit `demo/src/` (engine.js = data, metrics, questions, SQL; game.js = scene; style.css; body.html),
+  then rebuild with `python demo/build.py`.

@@ -1,0 +1,21 @@
+kind: entity
+name: claim
+table: fact_claim
+role: fact
+grain: one row per claim line          # change here when the fact grain changes
+description: Adjudicated medical claim lines.
+columns:
+  - {name: claim_line_id, type: string, description: Surrogate key for the claim line}
+  - {name: member_id, type: string, description: FK to dim_member}
+  - {name: provider_id, type: string, description: FK to dim_provider (rendering provider)}
+  - {name: service_date, type: date, description: Incurred date of service}
+  - {name: claim_status, type: string, description: "PAID, DENIED or REVERSED"}
+  - {name: place_of_service, type: string, description: "INPATIENT, OUTPATIENT, ER, OFFICE"}
+  - {name: allowed_amt, type: decimal, description: Contracted allowed amount}
+  - {name: paid_amt, type: decimal, description: Plan paid amount}
+joins:
+  - {to: member, on: "fact_claim.member_id = dim_member.member_id", cardinality: many_to_one}
+  - {to: provider, on: "fact_claim.provider_id = dim_provider.provider_id", cardinality: many_to_one}
+gotchas:
+  - DENIED lines carry allowed_amt = 0 and paid_amt = 0 but still count as rows; filter them for utilization counts.
+  - Never join fact_claim directly to fact_member_month; aggregate each to the shared dimension first (fan-out).

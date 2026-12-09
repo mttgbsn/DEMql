@@ -1,0 +1,13 @@
+kind: entity
+name: member_month
+table: fact_member_month
+role: fact
+grain: one row per member per enrolled month
+description: Enrollment exposure. The denominator for every PMPM and per-1000 metric.
+columns:
+  - {name: member_id, type: string, description: FK to dim_member}
+  - {name: month_start, type: date, description: First day of the enrolled month}
+joins:
+  - {to: member, on: "fact_member_month.member_id = dim_member.member_id", cardinality: many_to_one}
+gotchas:
+  - Members with a claim but no enrollment row exist (retro terminations); they add cost but no member months.
