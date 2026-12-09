@@ -20,6 +20,9 @@ harness/
   compare.py            result-set comparison
   run_eval.py           runner and scorecard
   questions.py          question-file checker
+  agent.py, ask.py      the agent outside the eval: one question from the command line
+  mcp_server.py         the agent as an MCP server
+demql_mcp.py            launcher for the MCP server
   report.py             HTML scorecard
 examples/               the same knowledge as Markdown, as skill folders, and as a custom loader
 tests/                  offline unit tests
@@ -110,6 +113,53 @@ python -m harness.context path/to/skills --question "PMPM by client" --budget 20
 The validator's strict checks (required grain, sign-off on certified metrics) apply only to the
 YAML format. Markdown and skill files are free text, so the eval score is their only quality check.
 
+## Ask one question
+
+```
+python -m harness.ask "What is PMPM by client for 2025?" --backend databricks --context hub=github:org/repo/docs
+```
+
+Prints the result table, the SQL and the context it used. Needs the `LLM_*` variables. Add
+`--context-only` to see what the model would be given without calling a model or the warehouse.
+
+## MCP server
+
+`demql_mcp.py` exposes DEMql to any MCP client (Claude Code, an agent team, other assistants):
+
+| tool | what it does |
+|---|---|
+| `search_context` | definitions, tables, joins and rules relevant to a question |
+| `list_context` | titles of everything in the context |
+| `run_sql` | one read-only SELECT against the warehouse, rows capped by `--max-rows` (default 50) |
+| `ask` | full answer from DEMql's own model; offered only when the `LLM_*` variables are set |
+| `reload_context` | re-read the context sources |
+
+The calling assistant can answer with `search_context` + `run_sql` on its own, so the separate
+model behind `ask` is optional.
+
+Install the SDK with `pip install mcp`, then register it. For Claude Code:
+
+```
+claude mcp add demql -e DATABRICKS_SERVER_HOSTNAME=... -e DATABRICKS_HTTP_PATH=... -e DATABRICKS_TOKEN=... \
+    -- python /full/path/to/DEMql/demql_mcp.py --backend databricks --context hub=github:org/repo/docs
+```
+
+Try it with no credentials first (`pip install pyyaml mcp`, then build the sample database):
+
+```
+claude mcp add demql -- python /full/path/to/DEMql/demql_mcp.py --backend sqlite:sample/sample.db
+```
+
+Before pointing it at real data:
+
+- `run_sql` returns rows to whichever assistant is connected, so that model and client see the
+  data. Only connect clients approved for the data behind the warehouse identity you use.
+- Use `--tools search_context,list_context` to share definitions with no data access at all.
+- Connect with an identity that can only read. The built-in SELECT-only check is a second line
+  of defence, not the first.
+- The server runs as one identity for everyone who uses it. It does not apply per-user row or
+  column rules.
+
 ## Scorecard
 
 Every run writes `scorecard.html`: one self-contained page with accuracy by system, by
@@ -177,8 +227,10 @@ This scores answers, not SQL text, so two differently written correct queries bo
 - Not tested here (no credentials or network): the Databricks backend, a real model, and the
   Genie adapter. The Genie endpoint paths are written from memory; check them against the
   current Databricks Conversation API docs.
-- The agent is single-shot SQL with error repair. No Python tool, no clarifying questions,
-  no multi-step analysis yet. Add those only after the scorecard says the basics work.
+- DEMql's own agent (`ask`) is single-shot SQL with error repair. No Python tool, no clarifying
+  questions, no multi-step analysis. Through the MCP server the calling assistant can iterate itself.
+- The MCP server is tested with the MCP Python SDK's client (SDK 2.3) on the sample database.
+  It is not yet tested inside Claude Code, with SDK 1.x, or against Databricks.
 - It connects as one service identity. Before real users touch it, switch to per-user OAuth so
   Unity Catalog row filters and column masks apply.
 - Retrieval for large sources is plain keyword matching, not embeddings. It is untested at

@@ -13,13 +13,25 @@ class UnsafeSQL(Exception):
     pass
 
 
+_LITERALS = re.compile(r"""'(?:[^']|'')*'|"(?:[^"]|"")*"|`[^`]*`|--[^\n]*|/\*.*?\*/""", re.S)
+_WRITES = re.compile(r"\b(insert|update|delete|merge|drop|alter|create|truncate|grant|revoke|attach|detach|"
+                     r"pragma|vacuum|optimize|copy|call)\b", re.I)
+
+
 def guard(sql: str) -> str:
-    """Allow exactly one SELECT/WITH statement."""
+    """Allow exactly one SELECT/WITH statement that contains no write or admin keyword.
+
+    This is a second line of defence. The first is connecting with an identity that can only read.
+    """
     body = sql.strip().rstrip(";").strip()
-    if ";" in body:
+    bare = _LITERALS.sub(" ", body)  # ignore text inside quotes and comments
+    if ";" in bare:
         raise UnsafeSQL("multiple statements are not allowed")
-    if not _READ_ONLY.match(body):
+    if not _READ_ONLY.match(bare):
         raise UnsafeSQL("only SELECT / WITH statements are allowed")
+    hit = _WRITES.search(bare)
+    if hit:
+        raise UnsafeSQL(f"'{hit.group(1).upper()}' is not allowed; only read-only queries can run")
     return body
 
 

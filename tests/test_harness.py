@@ -48,9 +48,15 @@ class GuardTests(unittest.TestCase):
         guard("  with a as (select 1) select * from a")
 
     def test_writes_and_multiple_statements_blocked(self):
-        for sql in ("DROP TABLE x", "DELETE FROM x", "select 1; delete from x", "UPDATE x SET a = 1"):
+        for sql in ("DROP TABLE x", "DELETE FROM x", "select 1; delete from x", "UPDATE x SET a = 1",
+                    "WITH a AS (SELECT 1) DELETE FROM x", "WITH a AS (SELECT 1) INSERT INTO x SELECT * FROM a",
+                    "SELECT 1 /* x */; DROP TABLE x", "select * from x -- ok\n; drop table x"):
             with self.assertRaises(UnsafeSQL):
                 guard(sql)
+
+    def test_keywords_inside_text_and_names_are_fine(self):
+        guard("SELECT 'please delete; drop this' AS note, last_update, created_at FROM x")
+        guard('SELECT "update" FROM x WHERE note = \'a;b\' -- trailing comment')
 
 
 class RepoFileTests(unittest.TestCase):
