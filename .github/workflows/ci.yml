@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: pip install pyyaml
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Validate ontology files
+        run: python -m harness.ontology ontology/claims
+      - name: Build sample database
+        run: python sample/make_sample_db.py sample/sample.db
+      - name: Check eval questions (every gold query must run)
+        run: python -m harness.questions evals/questions.yaml --backend sqlite:sample/sample.db
+      - name: Pipeline self-test (gold must score 100%)
+        run: python -m harness.run_eval --backend sqlite:sample/sample.db --systems gold --fail-under 100
+      - name: Demo page matches its source
+        run: python demo/build.py && git diff --exit-code demo/index.html
+      - name: Upload scorecard
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scorecard
+          path: results/

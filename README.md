@@ -18,6 +18,10 @@ harness/
   systems.py            systems under test: gold, bare, ontology, genie
   compare.py            result-set comparison
   run_eval.py           runner and scorecard
+  questions.py          question-file checker
+  report.py             HTML scorecard
+tests/                  offline unit tests
+.github/workflows/      CI: runs every offline check on each push and pull request
 sample/                 synthetic SQLite database for offline testing
 demo/                   jellyfish demo (see below)
 ```
@@ -55,7 +59,28 @@ python -m harness.run_eval --backend databricks --systems bare,ontology,genie --
 ```
 
 Set `dialect: databricks` in `domain.yaml` first. Results land in `results/<timestamp>/`
-as `results.jsonl` (every attempt, with the SQL) and `summary.md` (the scorecard).
+as `results.jsonl` (every attempt, with the SQL), `summary.md`, and `scorecard.html`.
+
+## Scorecard
+
+Every run writes `scorecard.html`: one self-contained page with accuracy by system, by
+difficulty and by tag, a question-by-question grid, and each failure with its reason and SQL.
+Open it in a browser or attach it to an email. It follows the viewer's light or dark setting.
+Rebuild one from a saved run with `python -m harness.report results/<timestamp>/results.jsonl`.
+
+## Checks and CI
+
+```
+python -m unittest discover -s tests -v                                  # comparison, SQL guard, file formats
+python -m harness.questions evals/questions.yaml --backend sqlite:sample/sample.db   # every gold query runs
+python -m harness.run_eval --backend sqlite:sample/sample.db --systems gold --fail-under 100
+```
+
+`.github/workflows/ci.yml` runs these on every push to `main` and every pull request, checks
+that `demo/index.html` matches `demo/src/`, and uploads the scorecard as a build artifact.
+CI uses only the synthetic SQLite sample. It never touches a warehouse or a model, so it tests
+the plumbing, not answer quality. `--fail-under` also works on real runs, for example
+`--systems ontology --fail-under 85` as a release gate.
 
 ## The four systems
 
@@ -97,7 +122,9 @@ This scores answers, not SQL text, so two differently written correct queries bo
 
 ## Known limits
 
-- Tested here: validator, SQLite backend, comparison logic, runner and scorecard.
+- Tested here: validator, SQLite backend, comparison logic, question checker, runner and scorecard.
+- The 15 example questions use SQLite syntax and are marked `verified_by: TODO`. Replace them with
+  real questions in Databricks SQL that an analyst has signed off.
 - Not tested here (no credentials or network): the Databricks backend, the LLM systems, and the
   Genie adapter. The Genie endpoint paths are written from memory; check them against the
   current Databricks Conversation API docs.

@@ -11,11 +11,11 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
-import yaml
-
 from .backends import MAX_ROWS, make_backend
 from .compare import compare
 from .ontology import Ontology
+from .questions import load as load_questions, validate as validate_questions
+from .report import render_html
 from .systems import make_system
 
 
@@ -28,6 +28,7 @@ def main():
     ap.add_argument("--runs", type=int, default=1, help="repeats per question (LLMs vary)")
     ap.add_argument("--only", help="comma list of question ids")
     ap.add_argument("--out", default="results")
+    ap.add_argument("--fail-under", type=float, help="exit 1 if any system scores below this percent")
     args = ap.parse_args()
 
     onto = Ontology(args.ontology)
@@ -35,7 +36,10 @@ def main():
     if errs:
         raise SystemExit("Ontology invalid:\n  " + "\n  ".join(errs))
     backend = make_backend(args.backend)
-    questions = yaml.safe_load(Path(args.questions).read_text())["questions"]
+    questions = load_questions(args.questions)
+    errs = validate_questions(questions)
+    if errs:
+        raise SystemExit("Question file invalid:\n  " + "\n  ".join(errs))
     if args.only:
         keep = set(args.only.split(","))
         questions = [q for q in questions if q["id"] in keep]
@@ -55,7 +59,7 @@ def main():
         system = make_system(sys_name.strip(), onto)
         for q in questions:
             for run in range(1, args.runs + 1):
-                rec = {"system": system.name, "id": q["id"], "run": run,
+                rec = {"system": system.name, "id": q["id"], "run": run, "question": q["question"],
                        "tags": q.get("tags", []), "difficulty": q.get("difficulty", "n/a")}
                 t0 = time.time()
                 try:
@@ -80,7 +84,18 @@ def main():
             f.write(json.dumps(r, default=str) + "\n")
     summary = summarize(records)
     (out_dir / "summary.md").write_text(summary)
-    print("\n" + summary + f"\nSaved to {out_dir}/")
+    meta = {"when": time.strftime("%Y-%m-%d %H:%M"), "backend": args.backend.split(":")[0],
+            "questions": f"{len(questions)} questions", "runs": f"{args.runs} run(s) each"}
+    (out_dir / "scorecard.html").write_text(render_html(records, meta))
+    print("\n" + summary + f"\nSaved to {out_dir}/ (open scorecard.html)")
+
+    if args.fail_under is not None:
+        low = {}
+        for r in records:
+            low.setdefault(r["system"], []).append(r["ok"])
+        low = {s: 100 * sum(v) / len(v) for s, v in low.items() if 100 * sum(v) / len(v) < args.fail_under}
+        if low:
+            raise SystemExit("Below --fail-under: " + ", ".join(f"{s} {v:.0f}%" for s, v in low.items()))
 
 
 def _pct(rs):
