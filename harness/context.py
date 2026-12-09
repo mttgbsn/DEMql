@@ -7,6 +7,8 @@ A context is a list of chunks of text. Any of these can supply one:
   path/to/skills               skill folders (SKILL.md plus its reference files), one or many
   path/to/thing.skill          a packaged skill (.skill or .zip archive)
   path/to/file.md              a single file of any supported type
+  github:owner/repo/sub/folder@branch   a GitHub repo, or a folder inside it (branch, tag or commit optional)
+  https://github.yourco.com/org/repo/tree/main/docs   any GitHub or GitHub Enterprise URL
   py:package.module:function   your own loader (a wiki export, an API, a database, a context hub)
 
 A custom loader returns a string, a list of strings, a list of dicts
@@ -16,6 +18,11 @@ Markdown front matter is optional. When present, `title` (or `name`), `descripti
 `aliases`, `tags`, `kind` and `always: true` are used. A SKILL.md is read the same way: its name
 becomes the title and its description is what the per-question search matches on most strongly.
 
+Repos are fetched with your own git (shallow, one commit) into ~/.cache/demql, or $DEMQL_CACHE,
+and refreshed on every run; if the fetch fails, the cached copy is used with a warning. Private
+repos use your normal git sign-in, or a token in GITHUB_TOKEN (sent as a header, never written
+to disk). Whatever the repo holds is then read like a local folder. Nothing in it is executed.
+
 Inspect a source, and see what would be sent for a question:
 
   python -m harness.context examples/context_mixed
@@ -24,11 +31,15 @@ Inspect a source, and see what would be sent for a question:
 from __future__ import annotations
 
 import argparse
+import base64
 import csv
+import hashlib
 import importlib
 import json
 import math
+import os
 import re
+import subprocess
 import sys
 import zipfile
 from collections import Counter
@@ -71,6 +82,7 @@ class Chunk:
 class Context:
     def __init__(self, name, chunks, schema=None, full_text=None, errors=None):
         self.name, self.chunks, self.schema = name, list(chunks), schema
+        self.origin = None  # where it came from, e.g. github.com/org/repo@abc1234/docs
         self._full, self.errors = full_text, list(errors or [])
 
     def validate(self) -> list[str]:
@@ -327,6 +339,85 @@ def _from_python(name, spec) -> Context:
     return Context(name, chunks)
 
 
+# ---------- git repositories ----------
+_NAME = re.compile(r"^[A-Za-z0-9][\w.-]*$")
+_REF = re.compile(r"^[A-Za-z0-9][\w./-]*$")
+
+
+def parse_repo(spec: str) -> dict:
+    """'github:owner/repo[/sub][@ref]' or 'https://host/owner/repo[/tree/ref/sub][@ref]' -> parts."""
+    ref = None
+    if "@" in spec:
+        spec, ref = spec.rsplit("@", 1)
+    if spec.startswith("github:"):
+        host, rest = "github.com", spec[len("github:"):]
+    elif spec.startswith("https://"):
+        host, _, rest = spec[len("https://"):].partition("/")
+    else:
+        raise ValueError("repo must look like github:owner/repo or https://host/owner/repo")
+    parts = [p for p in rest.split("/") if p]
+    if len(parts) < 2:
+        raise ValueError("repo needs both an owner and a repository name")
+    owner, repo, tail = parts[0], re.sub(r"\.git$", "", parts[1]), parts[2:]
+    if tail[:1] in (["tree"], ["blob"]) and len(tail) >= 2:
+        ref, tail = ref or tail[1], tail[2:]
+    if not (_NAME.match(host) and _NAME.match(owner) and _NAME.match(repo)) or (ref and not _REF.match(ref)) \
+            or any(p in ("..", ".") or p.startswith("-") for p in tail):
+        raise ValueError("repo address contains characters that are not allowed")
+    return {"host": host, "owner": owner, "repo": repo, "ref": ref, "sub": "/".join(tail)}
+
+
+def _git(args, cwd=None, env=None):
+    return subprocess.run(["git", *args], cwd=cwd, env=env, capture_output=True, text=True, timeout=600)
+
+
+def checkout(url: str, ref, dest: Path, env=None):
+    """Shallow-fetch one commit of url into dest. Returns (short sha or None, warning or None)."""
+    dest.mkdir(parents=True, exist_ok=True)
+    if not (dest / ".git").exists():
+        _git(["init", "-q"], dest, env)
+        _git(["remote", "add", "origin", url], dest, env)
+    fetch = _git(["fetch", "-q", "--depth", "1", "origin", ref or "HEAD"], dest, env)
+    warning = None
+    if fetch.returncode == 0:
+        _git(["checkout", "-q", "-f", "--detach", "FETCH_HEAD"], dest, env)
+    else:
+        warning = (fetch.stderr.strip().splitlines() or ["git fetch failed"])[-1]
+    sha = _git(["rev-parse", "--short", "HEAD"], dest, env)
+    return (sha.stdout.strip() if sha.returncode == 0 else None), warning
+
+
+def _from_repo(name, spec) -> Context:
+    try:
+        r = parse_repo(spec)
+    except ValueError as e:
+        return Context(name, [], errors=[f"context '{name}': {e}"])
+    url = f"https://{r['host']}/{r['owner']}/{r['repo']}.git"
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if token:  # passed as a header through the environment: not in the URL, the command line or .git/config
+        basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
+        env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0=f"http.https://{r['host']}/.extraheader",
+                   GIT_CONFIG_VALUE_0=f"AUTHORIZATION: basic {basic}")
+    cache = Path(os.environ.get("DEMQL_CACHE") or Path.home() / ".cache" / "demql") / "repos"
+    key = hashlib.sha1(f"{url}@{r['ref']}".encode()).hexdigest()[:10]
+    dest = cache / f"{r['owner']}__{r['repo']}__{key}"
+    try:
+        sha, warning = checkout(url, r["ref"], dest, env)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return Context(name, [], errors=[f"context '{name}': could not run git ({type(e).__name__}: {e})"])
+    if not sha:
+        return Context(name, [], errors=[f"context '{name}': could not fetch {url}: {warning}"])
+    if warning:
+        print(f"WARNING: could not refresh {url} ({warning}); using the cached copy at {sha}", file=sys.stderr)
+    target = dest / r["sub"] if r["sub"] else dest
+    if not target.exists():
+        return Context(name, [], errors=[f"context '{name}': '{r['sub']}' not found in {r['owner']}/{r['repo']}@{sha}"])
+    ctx = load(str(target), name)
+    ctx.origin = f"{r['host']}/{r['owner']}/{r['repo']}@{sha}" + (f"/{r['sub']}" if r["sub"] else "")
+    return ctx
+
+
 def parse_spec(arg: str, default_name="ontology"):
     """'name=spec' -> (name, spec). A bare spec gets default_name."""
     m = re.match(r"^([A-Za-z][\w-]*)=(.+)$", arg)
@@ -334,6 +425,8 @@ def parse_spec(arg: str, default_name="ontology"):
 
 
 def load(spec: str, name: str = "ontology") -> Context:
+    if spec.startswith(("github:", "https://")):
+        return _from_repo(name, spec)
     kind, _, rest = spec.partition(":")
     if kind == "py" and rest:
         return _from_python(name, rest)
@@ -358,6 +451,8 @@ if __name__ == "__main__":
     for p in problems:
         print("ERROR", p)
     kinds = Counter(c.kind for c in ctx.chunks)
+    if ctx.origin:
+        print(f"source: {ctx.origin}")
     print(f"{len(ctx.chunks)} chunks, {ctx.size():,} characters ({', '.join(f'{v} {k}' for k, v in kinds.items())}); "
           f"table schema: {'yes' if ctx.schema_only() else 'no'}; {len(problems)} errors")
     if a.question:

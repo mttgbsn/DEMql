@@ -108,7 +108,8 @@ def main():
     summary = summarize(records)
     (out_dir / "summary.md").write_text(summary)
     meta = {"when": time.strftime("%Y-%m-%d %H:%M"), "backend": args.backend.split(":")[0],
-            "questions": f"{len(questions)} questions", "runs": f"{args.runs} run(s) each"}
+            "questions": f"{len(questions)} questions", "runs": f"{args.runs} run(s) each",
+            "sources": "; ".join(f"{n} = {c.origin}" for n, c in contexts.items() if c.origin)}
     (out_dir / "scorecard.html").write_text(render_html(records, meta))
     print("\n" + summary + f"\nSaved to {out_dir}/ (open scorecard.html)")
 

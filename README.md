@@ -74,6 +74,8 @@ The agent's knowledge can come from any of these. Pass one or more with `--conte
 | Skill folders (`SKILL.md` plus reference files) | `--context skills=path/to/skills` |
 | Packaged skills (`.skill` or `.zip`) | `--context skills=path/to/claims.skill` |
 | JSON, generic YAML, `.sql`, CSV data dictionary | same folder, mixed freely |
+| A GitHub repo, or a folder in one | `--context hub=github:owner/repo/docs@main` |
+| A GitHub Enterprise URL | `--context hub=https://github.yourco.com/org/repo/tree/main/skills` |
 | Your own loader (API, wiki export, context hub) | `--context hub=py:examples.custom_loader:load` |
 
 Each `--context NAME=SPEC` becomes a system called NAME, so you can compare sources head to head:
@@ -90,6 +92,10 @@ How files are read:
 - **Skill files**: the skill's `name` becomes its title and its `description` leads the text,
   so the per-question search matches on it. Other Markdown in the skill folder is tied to that skill.
   Scripts inside a skill are ignored; nothing in a skill is executed.
+- **GitHub repos**: fetched with your own git as a single shallow commit into `~/.cache/demql`
+  and refreshed each run; if the refresh fails the cached copy is used with a warning. Private
+  repos use your normal git sign-in or a `GITHUB_TOKEN` environment variable. Point at a subfolder
+  when the repo also holds code. The scorecard records the exact commit each source came from.
 - **CSV** with table and column headers is treated as a data dictionary and also gives the
   `bare` baseline its table listing. Otherwise pass `--schema-file`, or it is read from the database.
 

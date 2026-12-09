@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 
 from harness.backends import SqliteBackend  # noqa: E402
 from harness.compare import compare  # noqa: E402
-from harness.context import Context, load, parse_spec  # noqa: E402
+from harness.context import Context, checkout, load, parse_repo, parse_spec  # noqa: E402
 from harness.questions import load as load_questions  # noqa: E402
 from harness.systems import make_system  # noqa: E402
 
@@ -80,6 +80,47 @@ class SourceTests(unittest.TestCase):
 
     def test_missing_path_is_an_error(self):
         self.assertTrue(load("no/such/folder").validate())
+
+
+class RepoTests(unittest.TestCase):
+    def test_parse_forms(self):
+        self.assertEqual(parse_repo("github:acme/hub"),
+                         {"host": "github.com", "owner": "acme", "repo": "hub", "ref": None, "sub": ""})
+        self.assertEqual(parse_repo("github:acme/hub/docs/metrics@v2")["sub"], "docs/metrics")
+        self.assertEqual(parse_repo("github:acme/hub/docs/metrics@v2")["ref"], "v2")
+        r = parse_repo("https://github.acme.com/org/hub.git/tree/main/skills")
+        self.assertEqual((r["host"], r["repo"], r["ref"], r["sub"]), ("github.acme.com", "hub", "main", "skills"))
+
+    def test_parse_rejects_bad_addresses(self):
+        for bad in ("github:justone", "github:acme/hub/../../etc", "github:-x/hub", "github:acme/hub@--upload-pack=x",
+                    "http://github.com/acme/hub", "github:acme/hub/-rf"):
+            with self.assertRaises(ValueError):
+                parse_repo(bad)
+        self.assertTrue(load("github:justone").validate())
+
+    def test_checkout_fetches_refreshes_and_falls_back_to_cache(self):
+        def git(*a, cwd):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=cwd, check=True, capture_output=True)
+
+        with tempfile.TemporaryDirectory() as d:
+            src, dest = Path(d) / "src", Path(d) / "cache"
+            (src / "skills" / "demo").mkdir(parents=True)
+            (src / "skills" / "demo" / "SKILL.md").write_text("---\nname: demo\ndescription: Use for demos.\n---\nFirst.\n")
+            git("init", "-q", "-b", "main", cwd=src)
+            git("add", "-A", cwd=src)
+            git("commit", "-q", "-m", "one", cwd=src)
+            sha1, warn = checkout(str(src), None, dest)
+            self.assertTrue(sha1 and warn is None)
+            ctx = load(str(dest / "skills"))
+            self.assertEqual([c.title for c in ctx.chunks], ["Skill: demo"])  # .git is never read as content
+            (src / "skills" / "demo" / "SKILL.md").write_text("---\nname: demo\n---\nSecond.\n")
+            git("commit", "-q", "-am", "two", cwd=src)
+            sha2, _ = checkout(str(src), "main", dest)
+            self.assertNotEqual(sha1, sha2)
+            self.assertIn("Second.", load(str(dest / "skills")).full())
+            sha3, warn = checkout(str(src), "no-such-branch", dest)
+            self.assertEqual(sha3, sha2)
+            self.assertTrue(warn)
 
 
 class SelectionTests(unittest.TestCase):
