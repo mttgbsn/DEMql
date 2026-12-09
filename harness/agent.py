@@ -6,13 +6,11 @@ and a bad connection shows up as a clear error on the call that needed it.
 """
 from __future__ import annotations
 
-import os
 import threading
 
 from .backends import make_backend
 from .context import Context, load as load_context, parse_spec
 
-LLM_VARS = ("LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL")
 
 
 def merge(contexts: dict) -> Context:
@@ -52,6 +50,7 @@ class Agent:
         self.backend_spec, self.budget, self.max_rows = backend_spec, budget, max_rows
         self.context_specs = list(context_specs or ["ontology/claims"])
         self._backend = self._context = None
+        self._make = make_backend  # replaceable in tests
         self._lock = threading.Lock()
 
     # ---------- lazy resources ----------
@@ -94,27 +93,47 @@ class Agent:
         """Return (text, ids of the chunks used)."""
         return self.context.select(question, budget or self.budget)
 
-    def run_sql(self, sql: str) -> str:
-        cols, rows = self.backend.run(sql)  # the backend rejects anything that is not a single SELECT
+    def _with_backend(self, user_token, fn):
+        """Run fn(backend). With a user token: a fresh connection as that user, closed straight after.
+        The token is used for this one call and never kept."""
+        if not user_token:
+            return fn(self.backend)
+        backend = self._make(self.backend_spec, access_token=user_token)
+        try:
+            return fn(backend)
+        finally:
+            if hasattr(backend, "close"):
+                backend.close()
+
+    def run_sql(self, sql: str, user_token=None) -> str:
+        # the backend rejects anything that is not a single SELECT
+        cols, rows = self._with_backend(user_token, lambda b: b.run(sql))
         return format_table(cols, rows, self.max_rows)
 
     @staticmethod
     def model_configured() -> bool:
-        return all(os.environ.get(v) for v in LLM_VARS)
+        from .systems import provider_ready
 
-    def ask(self, question: str) -> dict:
-        if not self.model_configured():
-            raise ValueError("No model configured. Set " + ", ".join(LLM_VARS) + ".")
-        from .systems import LLMSystem
+        return provider_ready()[0]
 
-        ans = LLMSystem("ask", lambda q: self.search_context(q)).answer({"question": question}, self.backend)
-        cols, rows = self.backend.run(ans["sql"])
+    def ask(self, question: str, user_token=None) -> dict:
+        from .systems import LLMSystem, provider_ready
+
+        ready, missing = provider_ready()
+        if not ready:
+            raise ValueError(f"No model configured: {missing}.")
+
+        def go(backend):
+            ans = LLMSystem("ask", lambda q: self.search_context(q)).answer({"question": question}, backend)
+            return ans, backend.run(ans["sql"])
+
+        ans, (cols, rows) = self._with_backend(user_token, go)
         return {"question": question, "sql": ans["sql"], "columns": cols, "rows": rows,
                 "table": format_table(cols, rows, self.max_rows), "attempts": ans["attempts"],
                 "context_chunks": ans["context_chunks"], "origin": self.context.origin}
 
-    def ask_text(self, question: str) -> str:
-        a = self.ask(question)
+    def ask_text(self, question: str, user_token=None) -> str:
+        a = self.ask(question, user_token)
         used = ", ".join(a["context_chunks"][:12]) + (" ..." if len(a["context_chunks"]) > 12 else "")
         return (f"{a['table']}\n\nSQL that produced it:\n```sql\n{a['sql'].strip()}\n```\n"
                 f"Context used: {used or 'none'}" + (f"\nContext source: {a['origin']}" if a["origin"] else "")

@@ -63,6 +63,7 @@ class McpServerTests(unittest.TestCase):
         self.assertIn("[yaml] Metric pmpm", text_of(titles))
         self.assertIn("| Acme Manufacturing | 30 |", text_of(ok))
         self.assertTrue(getattr(bad, "is_error", getattr(bad, "isError", False)))  # name differs by SDK version
+        self.assertIn("only SELECT", text_of(bad))  # the reason reaches the caller
         self.assertIn("120", text_of(still))  # nothing was deleted
 
     def test_tools_can_be_limited_to_context_only(self):

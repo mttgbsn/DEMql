@@ -5,16 +5,26 @@
   <name>    LLM + a context source, one system per --context (default name: ontology)
   genie     Databricks Genie space                 (the incumbent)
 
-LLM systems talk to any OpenAI-compatible endpoint (a LiteLLM proxy works):
-  LLM_BASE_URL  e.g. https://litellm.yourco.com/v1
-  LLM_API_KEY
-  LLM_MODEL     the model name your proxy exposes
+The model is chosen with LLM_PROVIDER:
+
+  openai (default)  any OpenAI-compatible endpoint, e.g. a LiteLLM proxy
+                    LLM_BASE_URL (https://litellm.yourco.com/v1), LLM_API_KEY, LLM_MODEL
+  claude-code       the Claude Code command line, using whatever account it is signed in to
+                    (run `claude` once and sign in). Optional: LLM_MODEL, CLAUDE_BIN
+  codex             the Codex command line, using its ChatGPT sign-in (`codex login`)
+                    Optional: LLM_MODEL, CODEX_BIN
+
+The two command-line providers never see a key or token: DEMql starts the official tool and
+that tool uses its own sign-in. Each call starts a new process, so they are slower.
 """
 from __future__ import annotations
 
 import json
 import os
 import re
+import shutil
+import subprocess
+import tempfile
 import time
 import urllib.request
 
@@ -39,8 +49,114 @@ def _http_json(url, payload=None, headers=None, method=None, timeout=120):
         return json.loads(resp.read())
 
 
+def provider_name() -> str:
+    p = os.environ.get("LLM_PROVIDER", "openai").strip().lower()
+    return {"claude": "claude-code", "claude_code": "claude-code", "openai-compatible": "openai"}.get(p, p)
+
+
+def provider_ready():
+    """(ready, what is missing)"""
+    p = provider_name()
+    if p == "openai":
+        missing = [v for v in ("LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL") if not os.environ.get(v)]
+        return not missing, "set " + ", ".join(missing) if missing else ""
+    if p in ("claude-code", "codex"):
+        exe = _cli_path(p)
+        return bool(exe), "" if exe else f"the {p} command line was not found; install it and sign in"
+    return False, f"unknown LLM_PROVIDER '{p}' (use openai, claude-code or codex)"
+
+
+def _cli_path(p):
+    var, default = ("CLAUDE_BIN", "claude") if p == "claude-code" else ("CODEX_BIN", "codex")
+    return shutil.which(os.environ.get(var) or default)
+
+
+def _flatten(messages):
+    """One block of text for tools that take a single prompt: instructions, then the conversation."""
+    system, turns = messages[0]["content"], messages[1:]
+    if len(turns) == 1:
+        talk = "# Question\n" + turns[0]["content"]
+    else:
+        talk = "# Conversation so far\n" + "\n\n".join(
+            f"{'User' if m['role'] == 'user' else 'You'}: {m['content']}" for m in turns
+        ) + "\n\nReply to the last user message."
+    return f"{system}\n\n{talk}\n"
+
+
+def _run_cli(cmd, prompt, workdir):
+    timeout = int(os.environ.get("LLM_TIMEOUT", "300"))
+    # the prompt goes through standard input: command lines have length limits and are visible to other processes
+    return subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout, cwd=workdir,
+                          encoding="utf-8")
+
+
+def _claude_code_chat(messages):
+    exe, model = _cli_path("claude-code"), os.environ.get("LLM_MODEL")
+    cmd = [exe, "-p", "--output-format", "json", "--tools", "", "--no-session-persistence",
+           "--system-prompt", "Follow the instructions in the message exactly. Reply with only what it asks for."]
+    if model:
+        cmd += ["--model", model]
+    with tempfile.TemporaryDirectory() as d:  # an empty folder, so no project files or settings are picked up
+        out = _run_cli(cmd, _flatten(messages), d)
+    try:
+        body = json.loads(out.stdout)
+    except ValueError:
+        raise RuntimeError(f"Claude Code gave no usable reply: {(out.stderr or out.stdout).strip()[:300]}") from None
+    if body.get("is_error"):
+        raise RuntimeError(f"Claude Code: {body.get('result')}")
+    usage = body.get("usage") or {}
+    return body.get("result", ""), int(usage.get("input_tokens", 0)) + int(usage.get("output_tokens", 0))
+
+
+def _codex_chat(messages):
+    exe, model = _cli_path("codex"), os.environ.get("LLM_MODEL")
+    with tempfile.TemporaryDirectory() as d:
+        last = os.path.join(d, "last_message.txt")
+        cmd = [exe, "exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only", "--color", "never",
+               "-o", last]
+        if model:
+            cmd += ["-m", model]
+        out = _run_cli(cmd + ["-"], _flatten(messages), d)
+        text = ""
+        if os.path.exists(last):
+            with open(last, encoding="utf-8") as f:
+                text = f.read()
+    if not text.strip():
+        raise RuntimeError(f"Codex gave no usable reply: {(out.stderr or out.stdout).strip()[-300:]}")
+    return text, 0  # codex exec does not report token use in this mode
+
+
+def _openai_chat(messages):
+    body = _http_json(
+        os.environ["LLM_BASE_URL"].rstrip("/") + "/chat/completions",
+        {"model": os.environ["LLM_MODEL"], "messages": messages, "temperature": 0, "max_tokens": 2000},
+        {"Authorization": f"Bearer {os.environ['LLM_API_KEY']}", "Content-Type": "application/json"},
+    )
+    return body["choices"][0]["message"]["content"], body.get("usage", {}).get("total_tokens", 0)
+
+
+def make_chat():
+    """Return chat(messages) -> (reply text, tokens used) for the configured provider."""
+    ready, missing = provider_ready()
+    if not ready:
+        raise SystemExit(f"Model not configured: {missing}.")
+    return {"openai": _openai_chat, "claude-code": _claude_code_chat, "codex": _codex_chat}[provider_name()]
+
+
 class GoldSystem:
     name = "gold"
+
+    def answer(self, q, backend):
+        return {"sql": q["gold_sql"], "attempts": 1, "tokens": 0}
+
+
+class LLMSystem:
+    """Generate SQL, run it, and let the model repair SQL errors (up to max_attempts)."""
+
+    def __init__(self, name, provider, max_attempts=3):
+        # provider(question) -> (context text, ids of the chunks used)
+        self.name, self.provider, self.max_attempts = name, provider, max_attempts
+        self._chat = make_chat()
 
     def answer(self, q, backend):
         return {"sql": q["gold_sql"], "attempts": 1, "tokens": 0}

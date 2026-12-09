@@ -1,0 +1,3 @@
+pyyaml
+mcp
+databricks-sql-connector

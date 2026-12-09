@@ -46,6 +46,9 @@ class SqliteBackend:
         cols = [d[0] for d in cur.description]
         return cols, cur.fetchmany(MAX_ROWS + 1)
 
+    def close(self):
+        self.conn.close()
+
     def schema_text(self):
         """Table/column listing read from the database itself."""
         out = []
@@ -64,14 +67,24 @@ class DatabricksBackend:
 
     dialect = "databricks"
 
-    def __init__(self):
+    def __init__(self, access_token=None):
+        """access_token: a signed-in user's token; queries then run as that user. Otherwise DATABRICKS_TOKEN."""
         from databricks import sql as dbsql  # imported lazily
 
-        self.conn = dbsql.connect(
-            server_hostname=os.environ["DATABRICKS_SERVER_HOSTNAME"],
-            http_path=os.environ["DATABRICKS_HTTP_PATH"],
-            access_token=os.environ["DATABRICKS_TOKEN"],
-        )
+        host = os.environ.get("DATABRICKS_SERVER_HOSTNAME") or os.environ.get("DATABRICKS_HOST", "")
+        host = host.replace("https://", "").strip("/")
+        path = os.environ.get("DATABRICKS_HTTP_PATH") or (
+            f"/sql/1.0/warehouses/{os.environ['DATABRICKS_WAREHOUSE_ID']}" if os.environ.get("DATABRICKS_WAREHOUSE_ID") else "")
+        token = access_token or os.environ.get("DATABRICKS_TOKEN")
+        missing = [n for n, v in (("DATABRICKS_SERVER_HOSTNAME or DATABRICKS_HOST", host),
+                                  ("DATABRICKS_HTTP_PATH or DATABRICKS_WAREHOUSE_ID", path),
+                                  ("a user sign-in or DATABRICKS_TOKEN", token)) if not v]
+        if missing:
+            raise RuntimeError("Databricks connection needs " + "; ".join(missing))
+        self.conn = dbsql.connect(server_hostname=host, http_path=path, access_token=token)
+
+    def close(self):
+        self.conn.close()
 
     def run(self, sql: str):
         with self.conn.cursor() as cur:
@@ -80,10 +93,10 @@ class DatabricksBackend:
             return cols, [tuple(r) for r in cur.fetchmany(MAX_ROWS + 1)]
 
 
-def make_backend(spec: str):
-    """spec: 'databricks' or 'sqlite:<path>'"""
+def make_backend(spec: str, access_token=None):
+    """spec: 'databricks' or 'sqlite:<path>'. access_token: run as this signed-in user (Databricks only)."""
     if spec == "databricks":
-        return DatabricksBackend()
+        return DatabricksBackend(access_token)
     if spec.startswith("sqlite:"):
         return SqliteBackend(spec.split(":", 1)[1])
     raise ValueError(f"unknown backend '{spec}'")

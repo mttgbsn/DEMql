@@ -53,6 +53,7 @@ set DATABRICKS_HTTP_PATH=...
 set DATABRICKS_TOKEN=...
 
 # model, via any OpenAI-compatible endpoint such as a LiteLLM proxy
+# (or set LLM_PROVIDER=claude-code or codex to use that tool's own sign-in; see docs/oauth.md)
 set LLM_BASE_URL=https://<proxy>/v1
 set LLM_API_KEY=...
 set LLM_MODEL=<model name your proxy exposes>
@@ -150,6 +151,16 @@ Try it with no credentials first (`pip install pyyaml mcp`, then build the sampl
 claude mcp add demql -- python /full/path/to/DEMql/demql_mcp.py --backend sqlite:sample/sample.db
 ```
 
+### Sign-in instead of keys
+
+- **Per-user sign-in with Databricks:** deploy the server as a Databricks App
+  (`--transport http --auth databricks-user`, already set in `app.yaml`). People sign in with
+  Databricks through OAuth and each query runs with their own permissions.
+- **Your Claude or Codex sign-in as the model:** set `LLM_PROVIDER=claude-code` or
+  `LLM_PROVIDER=codex` instead of the `LLM_*` key variables.
+
+Steps, client commands and what is untested are in [docs/oauth.md](docs/oauth.md).
+
 Before pointing it at real data:
 
 - `run_sql` returns rows to whichever assistant is connected, so that model and client see the
@@ -157,8 +168,8 @@ Before pointing it at real data:
 - Use `--tools search_context,list_context` to share definitions with no data access at all.
 - Connect with an identity that can only read. The built-in SELECT-only check is a second line
   of defence, not the first.
-- The server runs as one identity for everyone who uses it. It does not apply per-user row or
-  column rules.
+- The local (stdio) server runs as one identity for everyone who uses it. Per-user row and column
+  rules apply only in the hosted Databricks Apps mode.
 
 ## Scorecard
 

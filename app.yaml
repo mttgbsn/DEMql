@@ -1,0 +1,17 @@
+# Databricks Apps start command for the hosted DEMql MCP server. See docs/oauth.md.
+# Change --context to your own source, for example hub=github:org/repo/docs
+command:
+  - python
+  - demql_mcp.py
+  - --transport
+  - http
+  - --auth
+  - databricks-user
+  - --backend
+  - databricks
+  - --context
+  - ontology/claims
+env:
+  # Add a SQL warehouse under the app's Resources; "sql-warehouse" is that resource's key.
+  - name: DATABRICKS_WAREHOUSE_ID
+    valueFrom: sql-warehouse
